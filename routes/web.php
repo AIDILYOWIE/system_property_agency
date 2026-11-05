@@ -5,6 +5,8 @@ use App\Http\Controllers\NewLeadController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\FacilityController;
+use App\Http\Controllers\RoleController;
+use App\Http\Controllers\UserController;
 use App\Http\Controllers\BuyerPipelineController;
 use App\Http\Controllers\PropertyPipelineController;
 use App\Http\Controllers\PipelineController;
@@ -69,9 +71,21 @@ Route::prefix('/seller')->group(function () {
 
 Route::prefix('/settings')->group(function () {
     Route::get('/', [FacilityController::class, 'index'])->name('settings.index');
+
+    // Facilities
     Route::post('/facilities', [FacilityController::class, 'store'])->name('settings.facilities.store');
     Route::put('/facilities/{id}', [FacilityController::class, 'update'])->name('settings.facilities.update');
     Route::delete('/facilities/{id}', [FacilityController::class, 'destroy'])->name('settings.facilities.destroy');
+
+    // Roles
+    Route::post('/roles', [RoleController::class, 'store'])->name('settings.roles.store');
+    Route::put('/roles/{id}', [RoleController::class, 'update'])->name('settings.roles.update');
+    Route::delete('/roles/{id}', [RoleController::class, 'destroy'])->name('settings.roles.destroy');
+
+    // Users
+    Route::post('/users', [UserController::class, 'store'])->name('settings.users.store');
+    Route::put('/users/{id}', [UserController::class, 'update'])->name('settings.users.update');
+    Route::patch('/users/{id}/status', [UserController::class, 'toggleStatus'])->name('settings.users.toggle-status');
 });
 
 // ── Dossier (Public — no auth) ─────────────────────────────────────────
