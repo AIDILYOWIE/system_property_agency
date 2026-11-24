@@ -4,6 +4,7 @@ import { MapPin, MessageCircle, Eye, Calendar } from "lucide-react";
 import PipelineStatusDropdown from "../../_Partials/pipeline/PipelineStatusDropdown";
 import { type PipelineItem } from "../../_Partials/pipeline/pipelineTypes";
 import { formatPrice, timeAgo } from "@/lib/format";
+import { Can } from "@/lib/access";
 
 
 interface BuyerCardProps {
@@ -79,24 +80,28 @@ export function BuyerCard({ lead, isDragging, variant, isShadow, onStatusChange,
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                        <Link
-                            href={`/customer/detail/${lead.customerId}`}
-                            onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                            className="w-7 h-7 rounded-lg border border-border-base flex items-center justify-center text-text-muted hover:text-primary hover:border-primary/30 transition-colors"
-                            draggable={false}
-                        >
-                            <Eye size={12} />
-                        </Link>
-                        <a
-                            href={waUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors"
-                            draggable={false}
-                        >
-                            <MessageCircle size={12} />
-                        </a>
+                        <Can do="crm.view_detail">
+                            <Link
+                                href={`/customer/detail/${lead.customerId}`}
+                                onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                                className="w-7 h-7 rounded-lg border border-border-base flex items-center justify-center text-text-muted hover:text-primary hover:border-primary/30 transition-colors"
+                                draggable={false}
+                            >
+                                <Eye size={12} />
+                            </Link>
+                        </Can>
+                        <Can do="crm.one_click_wa">
+                            <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors"
+                                draggable={false}
+                            >
+                                <MessageCircle size={12} />
+                            </a>
+                        </Can>
                     </div>
                 </div>
             </div>
@@ -149,20 +154,24 @@ export function BuyerCard({ lead, isDragging, variant, isShadow, onStatusChange,
                         stageConfigs={stageConfigs}
                     />
                 )}
-                <Link
-                    href={`/customer/detail/${lead.customerId}`}
-                    className="w-8 h-8 rounded-lg border border-border-base flex items-center justify-center text-text-muted hover:text-primary hover:border-primary/30 transition-colors"
-                >
-                    <Eye size={13} />
-                </Link>
-                <a
-                    href={waUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors"
-                >
-                    <MessageCircle size={13} />
-                </a>
+                <Can do="crm.view_detail">
+                    <Link
+                        href={`/customer/detail/${lead.customerId}`}
+                        className="w-8 h-8 rounded-lg border border-border-base flex items-center justify-center text-text-muted hover:text-primary hover:border-primary/30 transition-colors"
+                    >
+                        <Eye size={13} />
+                    </Link>
+                </Can>
+                <Can do="crm.one_click_wa">
+                    <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors"
+                    >
+                        <MessageCircle size={13} />
+                    </a>
+                </Can>
             </div>
         </>
     );

@@ -1,3 +1,10 @@
+export interface UserRoleInfo {
+    id: number;
+    name: string;
+    data_scope: 'all_data' | 'assigned_only';
+    is_system: boolean;
+}
+
 export interface User {
     id: string;
     name: string;
@@ -6,6 +13,10 @@ export interface User {
     status?: 'active' | 'suspended';
     role_id?: number | null;
     email_verified_at?: string | null;
+    role?: UserRoleInfo | null;
+    is_super_admin?: boolean;
+    data_scope?: 'all_data' | 'assigned_only';
+    permissions?: Record<string, boolean>;
 }
 
 export type PageProps<

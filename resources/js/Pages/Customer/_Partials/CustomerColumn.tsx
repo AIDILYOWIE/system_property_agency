@@ -22,6 +22,8 @@ import {
     DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu"
 import { Button } from "@/Components/ui/button"
+import { router } from "@inertiajs/react"
+import { Can, useAccess } from "@/lib/access"
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -123,6 +125,54 @@ const formatDate = (dateStr: string) => {
 }
 
 // ─── Column Definition ─────────────────────────────────────────────────────────
+
+const CustomerActionsCell = ({ customer }: { customer: CustomerData }) => {
+    const { can } = useAccess()
+
+    if (!can(["crm.view_detail", "crm.edit"])) {
+        return <div className="px-6 py-4 text-xs text-text-muted">—</div>
+    }
+
+    return (
+        <div
+            className="flex items-center justify-center gap-2 px-6 py-4 w-max h-full"
+            onClick={(e) => e.stopPropagation()}
+        >
+            <DropdownMenu>
+                <DropdownMenuTrigger
+                    className="w-8 h-8 rounded-md border border-border-base flex items-center justify-center text-text-muted transition-colors focus:outline-none data-[state=open]:bg-primary-50 data-[state=open]:text-primary outline-none"
+                    title="More Options"
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    <MoreHorizontal size={14} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48 font-sans">
+                    <Can do="crm.view_detail">
+                        <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={() => router.visit(route("customer.detail", { id: customer.id }))}
+                        >
+                            <Eye className="mr-2 h-4 w-4" />
+                            <span>View Profile</span>
+                        </DropdownMenuItem>
+                    </Can>
+                    <Can all={["crm.view_detail", "crm.edit"]}>
+                        <DropdownMenuSeparator />
+                    </Can>
+                    <Can do="crm.edit">
+                        <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={() => router.visit(route("customer.edit", { id: customer.id }))}
+                        >
+                            <Edit2 className="mr-2 h-4 w-4" />
+                            <span>Edit Customer</span>
+                        </DropdownMenuItem>
+                    </Can>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
+    )
+}
 
 const columnHelper = createColumnHelper<DataTableFeatures, CustomerData>()
 
@@ -234,53 +284,6 @@ export const CustomerColumns = columnHelper.columns([
     columnHelper.display({
         id: "actions",
         header: () => <div className="w-max">Action</div>,
-        cell: (info: any) => {
-            const customer = info.row.original
-
-            const waUrl = getWhatsAppUrl({
-                phone: customer.phone,
-                clientName: customer.name,
-                customerType: customer.customer_type,
-                // propertyName: customer.interested_property,
-            })
-
-            return (
-                <div className="flex items-center justify-center gap-2 px-6 py-4 w-max h-full">
-                    {/* One-Click WA Button
-                    <a
-                        href={waUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors"
-                        title="One-Click WhatsApp Follow-Up"
-                    >
-                        <MessageCircle size={14} />
-                    </a> */}
-
-                    {/* More Actions Dropdown */}
-                    <DropdownMenu>
-                        <DropdownMenuTrigger
-                            className="w-8 h-8 rounded-md border border-border-base flex items-center justify-center text-text-muted transition-colors focus:outline-none data-[state=open]:bg-primary-50 data-[state=open]:text-primary outline-none"
-                            title="More Options"
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <MoreHorizontal size={14} />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-48 font-sans">
-                            <DropdownMenuItem className="cursor-pointer">
-                                <Eye className="mr-2 h-4 w-4" />
-                                <span>View Profile</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem className="cursor-pointer">
-                                <Edit2 className="mr-2 h-4 w-4" />
-                                <span>Edit Customer</span>
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-            )
-        },
+        cell: (info: any) => <CustomerActionsCell customer={info.row.original} />,
     }),
 ])

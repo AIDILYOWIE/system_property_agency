@@ -72,8 +72,8 @@ const Topbar: FC<TopbarProps> = memo(({ pageTitle, pageDescription, actions }) =
 
                 <NotificationBell count={0} />
 
-                {/* User avatar (desktop topbar) */}
-                <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-border-base ml-1">
+                {/* User avatar & role badge (desktop topbar) */}
+                <div className="hidden sm:flex items-center gap-2.5 pl-2 border-l border-border-base ml-1">
                     <div
                         className="w-7 h-7 rounded-full bg-primary-light text-primary
                                    flex items-center justify-center text-xs font-bold select-none"
@@ -81,9 +81,16 @@ const Topbar: FC<TopbarProps> = memo(({ pageTitle, pageDescription, actions }) =
                     >
                         {auth?.user?.name?.[0]?.toUpperCase() ?? 'U'}
                     </div>
-                    <span className="text-xs font-medium text-text-primary hidden lg:block">
-                        {auth?.user?.name ?? 'Owner'}
-                    </span>
+                    <div className="hidden lg:flex flex-col leading-tight">
+                        <span className="text-xs font-semibold text-text-primary">
+                            {auth?.user?.name ?? 'User'}
+                        </span>
+                        {auth?.user?.role?.name && (
+                            <span className="text-[10px] font-medium text-text-muted">
+                                {auth.user.role.name}
+                            </span>
+                        )}
+                    </div>
                 </div>
             </div>
         </header>

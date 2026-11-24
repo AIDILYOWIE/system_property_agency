@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Access;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -66,15 +67,12 @@ class User extends Authenticatable
     /** Resolve effective permissions: role base merged with individual overrides. */
     public function resolvedPermissions(): array
     {
-        $base      = $this->role?->permissions ?? [];
-        $overrides = $this->permission_overrides ?? [];
-
-        return array_merge($base, $overrides);
+        return Access::resolvePermissions($this);
     }
 
     public function can_do(string $permission): bool
     {
-        return (bool) ($this->resolvedPermissions()[$permission] ?? false);
+        return Access::can($this, $permission);
     }
 
     public function isSuperAdmin(): bool

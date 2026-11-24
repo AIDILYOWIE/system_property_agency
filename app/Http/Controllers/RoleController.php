@@ -3,39 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Role;
-use Illuminate\Http\Request;
+use App\Support\Access;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 class RoleController extends Controller
 {
-    // ─── All permission keys (used for validation) ────────────────────────────
-
-    private const PERMISSION_KEYS = [
-        'inventory.view_all',
-        'inventory.view_detail',
-        'inventory.create',
-        'inventory.edit',
-        'inventory.toggle_visibility',
-        'inventory.relist',
-        'inventory.generate_dossier',
-        'crm.view_all',
-        'crm.view_detail',
-        'crm.create_manual',
-        'crm.edit',
-        'crm.move_pipeline',
-        'crm.execute_deal',
-        'crm.one_click_wa',
-        'seller.view_all',
-        'seller.view_detail',
-        'seller.create_contact',
-        'seller.edit_profile',
-        'seller.add_property',
-        'seller.move_pipeline',
-        'seller.execute_listed',
-        'seller.execute_rejected',
-        'seller.one_click_wa',
-    ];
-
     // ─── Store (Create) ───────────────────────────────────────────────────────
 
     public function store(Request $request): RedirectResponse
@@ -118,7 +91,7 @@ class RoleController extends Controller
     private function buildPermissions(array $incoming): array
     {
         $result = [];
-        foreach (self::PERMISSION_KEYS as $key) {
+        foreach (Access::PERMISSION_KEYS as $key) {
             $result[$key] = (bool) ($incoming[$key] ?? false);
         }
         return $result;

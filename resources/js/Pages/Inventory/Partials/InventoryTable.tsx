@@ -4,6 +4,7 @@ import { Search, SlidersHorizontal } from "lucide-react";
 import { DataTable } from "@/Components/ui/data-table";
 import { columns, PropertyData } from "./column";
 import { Input } from "@/Components/ui/input";
+import { useAccess } from "@/lib/access";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -38,6 +39,7 @@ interface InventoryTableProps {
 }
 
 export default function InventoryTable({ properties, initialFilters }: InventoryTableProps) {
+    const { when } = useAccess();
     const [filters, setFilters] = useState<FilterState>({
         search: initialFilters?.search || "",
         category: initialFilters?.category || "All Categories",
@@ -213,7 +215,9 @@ export default function InventoryTable({ properties, initialFilters }: Inventory
             <DataTable
                 columns={columns}
                 data={properties.data}
-                onRowClick={(row) => router.visit(route('inventory.detail', { id: row.id }))}
+                onRowClick={when("inventory.view_detail", (row: PropertyData) =>
+                    router.visit(route("inventory.detail", { id: row.id }))
+                )}
             />
         </div>
     );

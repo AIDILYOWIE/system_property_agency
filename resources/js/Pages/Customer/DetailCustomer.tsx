@@ -3,6 +3,7 @@ import { useState, useMemo, useRef, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { getWhatsAppUrl } from "@/lib/whatsapp";
 import { Link, router } from "@inertiajs/react";
+import { Can } from "@/lib/access";
 import {
     Breadcrumb,
     BreadcrumbItem,
@@ -215,29 +216,32 @@ export default function DetailCustomer({ customer }: { customer: Customer }) {
             pageDescription={`${typeConfig.label} · ${pipelineConfig.label}`}
             action={
                 <div className="flex gap-2">
-
-                    <Link
-                        href={`/customer/edit/${customer.id}`}
-                        className="btn btn-secondary flex items-center gap-2"
-                    >
-                        <Edit2 className="w-4 h-4 stroke-[2.5]" />
-                        Edit
-                    </Link>
-                    <button
-                        onClick={() => {
-                            if (customer.properties.length > 1) {
-                                setWaModalOpen(true);
-                            } else {
-                                // Default array
-                                const ids = customer.properties.filter(p => p.pipelineStatus !== "lost" && p.pipelineStatus !== "won").map(p => p.id);
-                                handleWaProceed(ids);
-                            }
-                        }}
-                        className="btn btn-primary flex items-center"
-                    >
-                        <MessageCircle className="w-4 h-4 stroke-[2.5]" />
-                        One-Click WA
-                    </button>
+                    <Can do="crm.edit">
+                        <Link
+                            href={`/customer/edit/${customer.id}`}
+                            className="btn btn-secondary flex items-center gap-2"
+                        >
+                            <Edit2 className="w-4 h-4 stroke-[2.5]" />
+                            Edit
+                        </Link>
+                    </Can>
+                    <Can do="crm.one_click_wa">
+                        <button
+                            onClick={() => {
+                                if (customer.properties.length > 1) {
+                                    setWaModalOpen(true);
+                                } else {
+                                    // Default array
+                                    const ids = customer.properties.filter(p => p.pipelineStatus !== "lost" && p.pipelineStatus !== "won").map(p => p.id);
+                                    handleWaProceed(ids);
+                                }
+                            }}
+                            className="btn btn-primary flex items-center"
+                        >
+                            <MessageCircle className="w-4 h-4 stroke-[2.5]" />
+                            One-Click WA
+                        </button>
+                    </Can>
                 </div>
             }
         >
@@ -368,13 +372,15 @@ export default function DetailCustomer({ customer }: { customer: Customer }) {
                                     {properties.length} properti
                                 </p>
                             </div>
-                            <button
-                                type="button"
-                                onClick={() => setPickerOpen(true)}
-                                className="text-xs font-semibold text-white px-3 py-1.5 rounded-md bg-black transition-colors flex items-center gap-1"
-                            >
-                                <Plus size={12} className="stroke-[3]" /> Tambah
-                            </button>
+                            <Can do="crm.edit">
+                                <button
+                                    type="button"
+                                    onClick={() => setPickerOpen(true)}
+                                    className="text-xs font-semibold text-white px-3 py-1.5 rounded-md bg-black transition-colors flex items-center gap-1"
+                                >
+                                    <Plus size={12} className="stroke-[3]" /> Tambah
+                                </button>
+                            </Can>
                         </div>
 
                         <div className="divide-y divide-border-base">
@@ -460,37 +466,39 @@ export default function DetailCustomer({ customer }: { customer: Customer }) {
                                 <FileText className="w-5 h-5" />{" "}
                                 Notes
                             </h2>
-                            {!editingNotes ? (
-                                <button
-                                    onClick={() => {
-                                        setDraftNotes(notes);
-                                        setEditingNotes(true);
-                                        // Focus after render
-                                        setTimeout(() => notesRef.current?.focus(), 50);
-                                    }}
-                                    className="flex items-center gap-1.5 text-[12px] font-medium text-text-muted hover:text-primary transition-colors"
-                                >
-                                    <Pencil size={14} />
-                                    Edit
-                                </button>
-                            ) : (
-                                <div className="flex items-center gap-2">
+                            <Can do="crm.edit">
+                                {!editingNotes ? (
                                     <button
-                                        onClick={handleCancelNotes}
-                                        className="flex items-center gap-1 text-[12px] font-medium text-text-muted hover:text-red-500 transition-colors"
+                                        onClick={() => {
+                                            setDraftNotes(notes);
+                                            setEditingNotes(true);
+                                            // Focus after render
+                                            setTimeout(() => notesRef.current?.focus(), 50);
+                                        }}
+                                        className="flex items-center gap-1.5 text-[12px] font-medium text-text-muted hover:text-primary transition-colors"
                                     >
-                                        <X size={14} />
-                                        Batal
+                                        <Pencil size={14} />
+                                        Edit
                                     </button>
-                                    <button
-                                        onClick={handleSaveNotes}
-                                        className="flex items-center gap-1 text-[12px] font-medium text-primary hover:text-primary/80 transition-colors"
-                                    >
-                                        <Check size={14} />
-                                        Simpan
-                                    </button>
-                                </div>
-                            )}
+                                ) : (
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            onClick={handleCancelNotes}
+                                            className="flex items-center gap-1 text-[12px] font-medium text-text-muted hover:text-red-500 transition-colors"
+                                        >
+                                            <X size={14} />
+                                            Batal
+                                        </button>
+                                        <button
+                                            onClick={handleSaveNotes}
+                                            className="flex items-center gap-1 text-[12px] font-medium text-primary hover:text-primary/80 transition-colors"
+                                        >
+                                            <Check size={14} />
+                                            Simpan
+                                        </button>
+                                    </div>
+                                )}
+                            </Can>
                         </div>
 
                         <div className="p-5">

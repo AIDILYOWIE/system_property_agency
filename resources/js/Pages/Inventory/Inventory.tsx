@@ -2,8 +2,9 @@ import DashboardLayout from "@/Layouts/DashboardLayout";
 import { Plus, Share } from "lucide-react";
 import InventoryTable from "./Partials/InventoryTable";
 import { router } from "@inertiajs/react";
+import { Can } from "@/lib/access";
 
-export default function Inventory({ properties, filters }: { properties: any, filters: any }) {
+export default function Inventory({ properties, filters }: { properties: any; filters: any }) {
     return (
         <DashboardLayout
             pageTitle="Inventory"
@@ -14,10 +15,12 @@ export default function Inventory({ properties, filters }: { properties: any, fi
                         <Share size={18} />
                         Export
                     </button>
-                    <button onClick={() => router.visit(route('inventory.add'))} className="btn btn-primary">
-                        <Plus size={18} />
-                        Add Property
-                    </button>
+                    <Can do="inventory.create">
+                        <button onClick={() => router.visit(route("inventory.add"))} className="btn btn-primary">
+                            <Plus size={18} />
+                            Add Property
+                        </button>
+                    </Can>
                 </div>
             }
         >

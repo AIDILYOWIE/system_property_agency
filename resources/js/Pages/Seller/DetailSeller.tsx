@@ -3,6 +3,7 @@ import { useState, useMemo, useRef, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { getWhatsAppUrl } from "@/lib/whatsapp";
 import { Link, router, usePage } from "@inertiajs/react";
+import { Can } from "@/lib/access";
 import {
     Breadcrumb,
     BreadcrumbItem,
@@ -155,19 +156,23 @@ export default function DetailSeller({
             pageDescription={`Seller Profile · ${seller.source}`}
             action={
                 <div className="flex gap-2">
-                    <button className="btn btn-secondary flex items-center gap-2">
-                        <Edit2 className="w-4 h-4 stroke-[2.5]" />
-                        Edit
-                    </button>
-                    <a
-                        href={waUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn-primary"
-                    >
-                        <MessageCircle className="w-4 h-4 stroke-[2.5]" />
-                        WhatsApp
-                    </a>
+                    <Can do="seller.edit_profile">
+                        <button className="btn btn-secondary flex items-center gap-2">
+                            <Edit2 className="w-4 h-4 stroke-[2.5]" />
+                            Edit
+                        </button>
+                    </Can>
+                    <Can do="seller.one_click_wa">
+                        <a
+                            href={waUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-primary"
+                        >
+                            <MessageCircle className="w-4 h-4 stroke-[2.5]" />
+                            WhatsApp
+                        </a>
+                    </Can>
                 </div>
             }
         >
@@ -188,19 +193,21 @@ export default function DetailSeller({
 
             {/* ── Post-Create Prompt ─────────────────────────────────────── */}
             {isPostCreate && (
-                <div className="flex items-center gap-4 px-5 py-4 bg-text-primary rounded-xl mb-6">
-                    <BadgeCheck size={18} className="text-white flex-shrink-0" />
-                    <p className="text-sm text-white flex-1">
-                        Tambahkan properti pertama untuk mulai melacak di pipeline.
-                    </p>
-                    <Link
-                        href={route('inventory.add', { seller_id: seller.id })}
-                        className="btn btn-secondary !border-none"
-                    >
-                        <PlusIcon size={18} />
-                        Add
-                    </Link>
-                </div>
+                <Can do="seller.add_property">
+                    <div className="flex items-center gap-4 px-5 py-4 bg-text-primary rounded-xl mb-6">
+                        <BadgeCheck size={18} className="text-white flex-shrink-0" />
+                        <p className="text-sm text-white flex-1">
+                            Tambahkan properti pertama untuk mulai melacak di pipeline.
+                        </p>
+                        <Link
+                            href={route('inventory.add', { seller_id: seller.id })}
+                            className="btn btn-secondary !border-none"
+                        >
+                            <PlusIcon size={18} />
+                            Add
+                        </Link>
+                    </div>
+                </Can>
             )}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -302,13 +309,15 @@ export default function DetailSeller({
                                     {properties.length} properti ditawarkan
                                 </p>
                             </div>
-                            <button
-                                type="button"
-                                onClick={() => setPickerOpen(true)}
-                                className="text-xs font-semibold text-white px-3 py-1.5 rounded-md bg-black transition-colors flex items-center gap-1"
-                            >
-                                <Plus size={12} className="stroke-[3]" /> Add
-                            </button>
+                            <Can do="seller.add_property">
+                                <button
+                                    type="button"
+                                    onClick={() => setPickerOpen(true)}
+                                    className="text-xs font-semibold text-white px-3 py-1.5 rounded-md bg-black transition-colors flex items-center gap-1"
+                                >
+                                    <Plus size={12} className="stroke-[3]" /> Add
+                                </button>
+                            </Can>
                         </div>
 
                         <div className="divide-y divide-border-base">
@@ -343,16 +352,18 @@ export default function DetailSeller({
                                                 pipelineStatus: p.seller_pipeline_status,
                                             }}
                                             action={
-                                                <a
-                                                    href={waUrl}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    onClick={(e) => e.stopPropagation()}
-                                                    className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors flex-shrink-0"
-                                                    title="WhatsApp seller tentang properti ini"
-                                                >
-                                                    <MessageCircle size={14} />
-                                                </a>
+                                                <Can do="seller.one_click_wa">
+                                                    <a
+                                                        href={waUrl}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        onClick={(e) => e.stopPropagation()}
+                                                        className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors flex-shrink-0"
+                                                        title="WhatsApp seller tentang properti ini"
+                                                    >
+                                                        <MessageCircle size={14} />
+                                                    </a>
+                                                </Can>
                                             }
                                         />
                                     );
@@ -401,36 +412,38 @@ export default function DetailSeller({
                                 <FileText className="w-5 h-5 text-text-primary" />
                                 Notes
                             </h2>
-                            {!editingNotes ? (
-                                <button
-                                    onClick={() => {
-                                        setDraftNotes(notes);
-                                        setEditingNotes(true);
-                                        setTimeout(() => notesRef.current?.focus(), 50);
-                                    }}
-                                    className="flex items-center gap-1.5 text-[12px] font-medium text-text-muted hover:text-primary transition-colors"
-                                >
-                                    <Pencil size={14} />
-                                    Edit
-                                </button>
-                            ) : (
-                                <div className="flex items-center gap-2">
+                            <Can do="seller.edit_profile">
+                                {!editingNotes ? (
                                     <button
-                                        onClick={handleCancelNotes}
-                                        className="flex items-center gap-1 text-[12px] font-medium text-text-muted hover:text-red-500 transition-colors"
+                                        onClick={() => {
+                                            setDraftNotes(notes);
+                                            setEditingNotes(true);
+                                            setTimeout(() => notesRef.current?.focus(), 50);
+                                        }}
+                                        className="flex items-center gap-1.5 text-[12px] font-medium text-text-muted hover:text-primary transition-colors"
                                     >
-                                        <X size={14} />
-                                        Batal
+                                        <Pencil size={14} />
+                                        Edit
                                     </button>
-                                    <button
-                                        onClick={handleSaveNotes}
-                                        className="flex items-center gap-1 text-[12px] font-medium text-primary hover:text-primary/80 transition-colors"
-                                    >
-                                        <Check size={14} />
-                                        Simpan
-                                    </button>
-                                </div>
-                            )}
+                                ) : (
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            onClick={handleCancelNotes}
+                                            className="flex items-center gap-1 text-[12px] font-medium text-text-muted hover:text-red-500 transition-colors"
+                                        >
+                                            <X size={14} />
+                                            Batal
+                                        </button>
+                                        <button
+                                            onClick={handleSaveNotes}
+                                            className="flex items-center gap-1 text-[12px] font-medium text-primary hover:text-primary/80 transition-colors"
+                                        >
+                                            <Check size={14} />
+                                            Simpan
+                                        </button>
+                                    </div>
+                                )}
+                            </Can>
                         </div>
 
                         <div className="p-5">

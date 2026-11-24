@@ -3,6 +3,7 @@ import { MapPin, MessageCircle, Eye, Calendar, Tag } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getWhatsAppUrl } from "@/lib/whatsapp";
 import { formatPrice, timeAgo } from "@/lib/format";
+import { Can } from "@/lib/access";
 import PipelineStatusDropdown from "../../_Partials/pipeline/PipelineStatusDropdown";
 import { type PipelineItem, type StageConfig } from "../../_Partials/pipeline/pipelineTypes";
 
@@ -106,20 +107,29 @@ export function PropertyCard({
                             {(lead.sellerName ?? "?")[0]?.toUpperCase()}
                         </span>
                     </div>
-                    {lead.sellerId ? (
-                        <Link
-                            href={route("seller.show", lead.sellerId)}
-                            className="text-[11px] text-text-muted hover:text-primary transition-colors line-clamp-1"
-                            onClick={(e) => e.stopPropagation()}
-                            draggable={false}
-                        >
-                            {lead.sellerName ?? "-"}
-                        </Link>
-                    ) : (
-                        <p className="text-[11px] text-text-muted line-clamp-1">
-                            {lead.sellerName ?? "-"}
-                        </p>
-                    )}
+                    <Can
+                        do="seller.view_detail"
+                        fallback={
+                            <p className="text-[11px] text-text-muted line-clamp-1">
+                                {lead.sellerName ?? "-"}
+                            </p>
+                        }
+                    >
+                        {lead.sellerId ? (
+                            <Link
+                                href={route("seller.show", lead.sellerId)}
+                                className="text-[11px] text-text-muted hover:text-primary transition-colors line-clamp-1"
+                                onClick={(e) => e.stopPropagation()}
+                                draggable={false}
+                            >
+                                {lead.sellerName ?? "-"}
+                            </Link>
+                        ) : (
+                            <p className="text-[11px] text-text-muted line-clamp-1">
+                                {lead.sellerName ?? "-"}
+                            </p>
+                        )}
+                    </Can>
                 </div>
 
                 {/* Footer: status dropdown (mobile) + actions */}
@@ -146,25 +156,29 @@ export function PropertyCard({
 
                     <div className="flex items-center gap-1.5">
                         {lead.sellerId && (
-                            <Link
-                                href={route("seller.show", lead.sellerId)}
-                                onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                                className="w-7 h-7 rounded-lg border border-border-base flex items-center justify-center text-text-muted hover:text-primary hover:border-primary/30 transition-colors"
+                            <Can do="seller.view_detail">
+                                <Link
+                                    href={route("seller.show", lead.sellerId)}
+                                    onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                                    className="w-7 h-7 rounded-lg border border-border-base flex items-center justify-center text-text-muted hover:text-primary hover:border-primary/30 transition-colors"
+                                    draggable={false}
+                                >
+                                    <Eye size={12} />
+                                </Link>
+                            </Can>
+                        )}
+                        <Can do="seller.one_click_wa">
+                            <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors"
                                 draggable={false}
                             >
-                                <Eye size={12} />
-                            </Link>
-                        )}
-                        <a
-                            href={waUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors"
-                            draggable={false}
-                        >
-                            <MessageCircle size={12} />
-                        </a>
+                                <MessageCircle size={12} />
+                            </a>
+                        </Can>
                     </div>
                 </div>
             </div>
@@ -238,21 +252,25 @@ export function PropertyCard({
                     />
                 )}
                 {lead.sellerId && (
-                    <Link
-                        href={route("seller.show", lead.sellerId)}
-                        className="w-8 h-8 rounded-lg border border-border-base flex items-center justify-center text-text-muted hover:text-primary hover:border-primary/30 transition-colors"
-                    >
-                        <Eye size={13} />
-                    </Link>
+                    <Can do="seller.view_detail">
+                        <Link
+                            href={route("seller.show", lead.sellerId)}
+                            className="w-8 h-8 rounded-lg border border-border-base flex items-center justify-center text-text-muted hover:text-primary hover:border-primary/30 transition-colors"
+                        >
+                            <Eye size={13} />
+                        </Link>
+                    </Can>
                 )}
-                <a
-                    href={waUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors"
-                >
-                    <MessageCircle size={13} />
-                </a>
+                <Can do="seller.one_click_wa">
+                    <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors"
+                    >
+                        <MessageCircle size={13} />
+                    </a>
+                </Can>
             </div>
         </>
     );

@@ -1,6 +1,7 @@
-import React, { memo, useCallback, type FC, type ReactNode } from 'react';
+import React, { memo, useCallback, useMemo, type FC, type ReactNode } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import type { PageProps } from '@/types';
+import { SUPER_ADMIN_RULE, useAccess, type PermissionRule } from '@/lib/access';
 import {
     LayoutDashboard,
     Building2,
@@ -31,6 +32,7 @@ interface NavItem {
     badge?: number | string;
     badgeVariant?: 'danger' | 'warning' | 'success' | 'info';
     routeName?: string;
+    permission?: PermissionRule;
 }
 
 interface NavSection {
@@ -58,6 +60,7 @@ const NAV_SECTIONS: NavSection[] = [
                 href: '/inventory',
                 icon: Building2,
                 routeName: 'inventory',
+                permission: 'inventory.view_all',
             },
         ],
     },
@@ -70,20 +73,15 @@ const NAV_SECTIONS: NavSection[] = [
                 href: '/pipelines',
                 icon: TrendingUp,
                 routeName: 'pipelines.index',
+                permission: ['crm.view_all', 'seller.view_all'],
             },
-            // {
-            //     key: 'crm-partners',
-            //     label: 'Open Slot Partners',
-            //     href: '/admin/crm/partners',
-            //     icon: Handshake,
-            //     routeName: 'crm.partners',
-            // },
             {
                 key: 'customers',
                 label: 'Customers',
                 href: '/customer',
                 icon: Users,
                 routeName: 'customer',
+                permission: 'crm.view_all',
             },
             {
                 key: 'sellers',
@@ -91,21 +89,10 @@ const NAV_SECTIONS: NavSection[] = [
                 href: '/seller',
                 icon: Users,
                 routeName: 'seller.index',
+                permission: 'seller.view_all',
             },
         ],
     },
-    // {
-    //     title: 'ANALYTICS',
-    //     items: [
-    //         {
-    //             key: 'analytics',
-    //             label: 'Reports',
-    //             href: '/admin/analytics',
-    //             icon: BarChart3,
-    //             routeName: 'analytics',
-    //         },
-    //     ],
-    // },
     {
         title: 'GENERAL',
         items: [
@@ -114,7 +101,8 @@ const NAV_SECTIONS: NavSection[] = [
                 label: 'Settings',
                 href: '/settings',
                 icon: Settings,
-                routeName: 'settings',
+                routeName: 'settings.index',
+                permission: SUPER_ADMIN_RULE,
             },
         ],
     },
@@ -301,32 +289,29 @@ interface SidebarProps {
 const Sidebar: FC<SidebarProps> = memo(({ badgeOverrides = {} }) => {
     const { isCollapsed, isMobileOpen, toggleCollapsed, closeMobile, activeItem, setActiveItem } = useSidebar();
     const { url } = usePage();
-    const { auth } = usePage<PageProps>().props;
+    const { filterNavSections } = useAccess();
+
+    const resolvedSections: NavSection[] = useMemo(
+        () => filterNavSections(NAV_SECTIONS, badgeOverrides),
+        [filterNavSections, badgeOverrides]
+    );
 
     // Auto-sync active item based on current URL path
     React.useEffect(() => {
-        const flatItems = NAV_SECTIONS.flatMap(s => s.items);
-        // Find best match. We sort by length descending to match more specific routes first (e.g. /admin/crm/buyers before /admin/crm)
-        const matchedItem = [...flatItems].sort((a, b) => b.href.length - a.href.length).find(item => url.startsWith(item.href));
+        const flatItems = resolvedSections.flatMap((s) => s.items);
+        const matchedItem = [...flatItems]
+            .sort((a, b) => b.href.length - a.href.length)
+            .find((item) => url.startsWith(item.href));
 
         if (matchedItem) {
             setActiveItem(matchedItem.key);
         }
-    }, [url, setActiveItem]);
+    }, [url, resolvedSections, setActiveItem]);
 
     const handleItemClick = useCallback((key: string) => {
         setActiveItem(key);
         closeMobile(); // auto-close on mobile after navigation
     }, [setActiveItem, closeMobile]);
-
-    // Merge static badges with live overrides
-    const resolvedSections: NavSection[] = NAV_SECTIONS.map(section => ({
-        ...section,
-        items: section.items.map(item => ({
-            ...item,
-            badge: badgeOverrides[item.key] ?? item.badge,
-        })),
-    }));
 
     const sidebarContent = (
         <nav

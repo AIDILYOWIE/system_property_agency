@@ -14,10 +14,11 @@ use App\Http\Controllers\DossierController;
 use App\Http\Controllers\PublicLeadController;
 use App\Http\Controllers\SellerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
+Route::middleware(['auth', EnsureUserIsActive::class, EnsurePermission::class])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::prefix('/inventory')->group(function () {

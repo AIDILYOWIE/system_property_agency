@@ -4,6 +4,7 @@ import { Search, SlidersHorizontal } from "lucide-react";
 import { DataTable } from "@/Components/ui/data-table";
 import { SellerColumns, type SellerData } from "./SellerColumn";
 import { Input } from "@/Components/ui/input";
+import { useAccess } from "@/lib/access";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -29,6 +30,7 @@ type FilterState = {
 // ─── SellerTable Component ────────────────────────────────────────────────────
 
 export default function SellerTable({ data }: { data: SellerData[] }) {
+    const { when } = useAccess();
     const [searchQuery, setSearchQuery] = useState("");
     const [filters, setFilters] = useState<FilterState>({
         source: "All Sources",
@@ -127,9 +129,9 @@ export default function SellerTable({ data }: { data: SellerData[] }) {
             <DataTable
                 columns={SellerColumns}
                 data={filteredData}
-                onRowClick={(row) =>
+                onRowClick={when("seller.view_detail", (row: SellerData) =>
                     router.visit(route("seller.show", { seller: row.id }))
-                }
+                )}
             />
         </div>
     );

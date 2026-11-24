@@ -14,6 +14,8 @@ import {
 } from "@/Components/ui/dropdown-menu"
 import { Button } from "@/Components/ui/button"
 import { toast } from "@/Components/ui/toast"
+import { Can, useAccess } from "@/lib/access"
+import { router } from "@inertiajs/react"
 
 export type PropertyStatus = "available" | "sold" | "rented" | "draft"
 
@@ -56,6 +58,100 @@ const performance = (days: number, leads: number) => {
     } else {
         false
     }
+}
+
+const InventoryActionsCell = ({ prop }: { prop: any }) => {
+    const { can } = useAccess()
+    const isDraft = prop.visibility === "draft"
+    const visibleActions = isDraft
+        ? ["inventory.toggle_visibility", "inventory.edit"]
+        : ["inventory.toggle_visibility", "inventory.generate_dossier", "inventory.view_detail", "inventory.edit"]
+
+    if (!can(visibleActions)) {
+        return <div className="px-6 py-4 text-xs text-text-muted">—</div>
+    }
+
+    return (
+        <div
+            className="flex items-center justify-center gap-2 px-6 py-4 w-max h-full"
+            onClick={(e) => e.stopPropagation()}
+        >
+            <DropdownMenu>
+                <DropdownMenuTrigger
+                    className="w-8 h-8 rounded-lg border border-border-base flex items-center justify-center text-text-muted transition-colors focus:outline-none data-[state=open]:bg-primary-50 data-[state=open]:text-primary outline-none"
+                    title="More Options"
+                >
+                    <MoreHorizontal size={14} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48 font-sans">
+                    {/* Toggle Publish/Draft */}
+                    <Can do="inventory.toggle_visibility">
+                        <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={(e) => {
+                                e.preventDefault()
+
+                                if (isDraft && prop.missing_publish_requirements?.length > 0) {
+                                    toast.add({
+                                        title: "Tidak Dapat Mempublikasikan",
+                                        description: `Harap lengkapi data wajib berikut: ${prop.missing_publish_requirements.join(", ")}.`,
+                                        type: "error",
+                                    })
+                                    return
+                                }
+
+                                router.patch(
+                                    `/inventory/${prop.id}/visibility`,
+                                    {
+                                        visibility: isDraft ? "published" : "draft",
+                                    },
+                                    { preserveScroll: true }
+                                )
+                            }}
+                        >
+                            <Upload className="mr-2 h-4 w-4" />
+                            <span>{isDraft ? "Publish to Public" : "Hide to Draft"}</span>
+                        </DropdownMenuItem>
+                    </Can>
+
+                    {!isDraft && (
+                        <>
+                            <Can do="inventory.generate_dossier">
+                                <DropdownMenuItem
+                                    className="cursor-pointer"
+                                    onClick={() => router.visit(`/inventory/detail/${prop.id}`)}
+                                >
+                                    <Link2 className="mr-2 h-4 w-4" />
+                                    <span>Copy Secret Link</span>
+                                </DropdownMenuItem>
+                            </Can>
+                            <Can do="inventory.view_detail">
+                                <DropdownMenuItem
+                                    className="cursor-pointer"
+                                    onClick={() => router.visit(`/inventory/detail/${prop.id}`)}
+                                >
+                                    <Eye className="mr-2 h-4 w-4" />
+                                    <span>View Analytics</span>
+                                </DropdownMenuItem>
+                            </Can>
+                        </>
+                    )}
+
+                    <Can do="inventory.edit">
+                        <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={() => {
+                                router.visit(`/inventory/edit/${prop.id}`)
+                            }}
+                        >
+                            <Edit2 className="mr-2 h-4 w-4" />
+                            <span>Edit Property</span>
+                        </DropdownMenuItem>
+                    </Can>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
+    )
 }
 
 const columnHelper = createColumnHelper<DataTableFeatures, PropertyData>()
@@ -179,73 +275,6 @@ export const columns = columnHelper.columns([
                 Action
             </div>
         ),
-        cell: (info: any) => {
-            const isDraft = info.row.original.visibility === "draft"
-            return (
-                <div
-                    className="flex items-center justify-center gap-2 px-6 py-4 w-max h-full"
-                    onClick={(e) => e.stopPropagation()}
-                >
-                    <DropdownMenu>
-                        <DropdownMenuTrigger
-                            className="w-8 h-8 rounded-lg border border-border-base flex items-center justify-center text-text-muted transition-colors focus:outline-none data-[state=open]:bg-primary-50 data-[state=open]:text-primary outline-none"
-                            title="More Options"
-                        >
-                            <MoreHorizontal size={14} />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-48 font-sans">
-                            {/* Toggle Publish/Draft */}
-                            <DropdownMenuItem
-                                className="cursor-pointer"
-                                onClick={(e) => {
-                                    e.preventDefault();
-
-                                    const prop = info.row.original;
-                                    if (isDraft && prop.missing_publish_requirements?.length > 0) {
-                                        toast.add({
-                                            title: "Tidak Dapat Mempublikasikan",
-                                            description: `Harap lengkapi data wajib berikut: ${prop.missing_publish_requirements.join(", ")}.`,
-                                            type: 'error'
-                                        });
-                                        return;
-                                    }
-
-                                    import("@inertiajs/react").then(({ router }) => {
-                                        router.patch(`/inventory/${prop.id}/visibility`, {
-                                            visibility: isDraft ? 'published' : 'draft'
-                                        }, { preserveScroll: true });
-                                    });
-                                }}
-                            >
-                                <Upload className="mr-2 h-4 w-4" />
-                                <span>{isDraft ? "Publish to Public" : "Hide to Draft"}</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            {!isDraft && (
-                                <>
-                                    <DropdownMenuItem className="cursor-pointer">
-                                        <Link2 className="mr-2 h-4 w-4" />
-                                        <span>Copy Secret Link</span>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem className="cursor-pointer">
-                                        <Eye className="mr-2 h-4 w-4" />
-                                        <span>View Analytics</span>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuSeparator />
-                                </>
-                            )}
-                            <DropdownMenuItem className="cursor-pointer" onClick={() => {
-                                import("@inertiajs/react").then(({ router }) => {
-                                    router.visit(`/inventory/edit/${info.row.original.id}`);
-                                });
-                            }}>
-                                <Edit2 className="mr-2 h-4 w-4" />
-                                <span>Edit Property</span>
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-            )
-        },
+        cell: (info: any) => <InventoryActionsCell prop={info.row.original} />,
     }),
 ])

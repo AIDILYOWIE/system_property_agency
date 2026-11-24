@@ -3,6 +3,7 @@ import { Plus, Download } from "lucide-react";
 import SellerTable from "./Partials/SellerTable";
 import { router } from "@inertiajs/react";
 import { type SellerData } from "./Partials/SellerColumn";
+import { Can } from "@/lib/access";
 
 export default function Seller({ sellers }: { sellers: SellerData[] }) {
     return (
@@ -15,13 +16,15 @@ export default function Seller({ sellers }: { sellers: SellerData[] }) {
                         <Download size={18} />
                         Export
                     </button>
-                    <button
-                        onClick={() => router.visit(route("seller.create"))}
-                        className="btn btn-primary"
-                    >
-                        <Plus size={18} />
-                        Add Seller
-                    </button>
+                    <Can do="seller.create_contact">
+                        <button
+                            onClick={() => router.visit(route("seller.create"))}
+                            className="btn btn-primary"
+                        >
+                            <Plus size={18} />
+                            Add Seller
+                        </button>
+                    </Can>
                 </div>
             }
         >

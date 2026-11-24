@@ -2,6 +2,7 @@ import DashboardLayout from "@/Layouts/DashboardLayout";
 import { Plus, Download } from "lucide-react";
 import CustomerTable from "./_Partials/CustomerTable";
 import { router } from "@inertiajs/react";
+import { Can } from "@/lib/access";
 
 export default function Customer({ customers }: { customers: any[] }) {
     return (
@@ -14,13 +15,15 @@ export default function Customer({ customers }: { customers: any[] }) {
                         <Download size={18} />
                         Export
                     </button>
-                    <button
-                        onClick={() => router.visit(route("customer.add"))}
-                        className="btn btn-primary"
-                    >
-                        <Plus size={18} />
-                        Add Customer
-                    </button>
+                    <Can do="crm.create_manual">
+                        <button
+                            onClick={() => router.visit(route("customer.add"))}
+                            className="btn btn-primary"
+                        >
+                            <Plus size={18} />
+                            Add Customer
+                        </button>
+                    </Can>
                 </div>
             }
         >

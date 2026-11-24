@@ -4,6 +4,7 @@ import { Search, SlidersHorizontal, UserPlus } from "lucide-react";
 import { DataTable } from "@/Components/ui/data-table";
 import { CustomerColumns, type CustomerData } from "./CustomerColumn";
 import { Input } from "@/Components/ui/input";
+import { useAccess } from "@/lib/access";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -30,6 +31,7 @@ type FilterState = {
 // ─── CustomerTable Component ────────────────────────────────────────────────────
 
 export default function CustomerTable({ data }: { data: CustomerData[] }) {
+    const { when } = useAccess();
     const [searchInput, setSearchInput] = useState("");
     const [searchQuery, setSearchQuery] = useState("");
     const [filters, setFilters] = useState<FilterState>({
@@ -215,9 +217,9 @@ export default function CustomerTable({ data }: { data: CustomerData[] }) {
             <DataTable
                 columns={CustomerColumns}
                 data={filteredData}
-                onRowClick={(row) =>
+                onRowClick={when("crm.view_detail", (row: CustomerData) =>
                     router.visit(route("customer.detail", { id: row.id }))
-                }
+                )}
             />
         </div>
     );

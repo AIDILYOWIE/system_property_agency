@@ -2,6 +2,7 @@ import { memo, useState, type FC } from 'react';
 import { Home, MapPin, Building2, Clock, ArrowRight, RefreshCw, Phone } from 'lucide-react';
 import { router } from '@inertiajs/react';
 import { normalizePhoneNumber } from '@/lib/whatsapp';
+import { Can, useAccess } from '@/lib/access';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -57,6 +58,7 @@ const LeaseRow: FC<{ item: LeaseExpiringItem }> = memo(({ item }) => {
     const cfg = TYPE_CONFIG[item.type] ?? TYPE_CONFIG.house;
     const Icon = cfg.icon;
     const [isRelisting, setIsRelisting] = useState(false);
+    const { when } = useAccess();
 
     const handleWA = () => {
         if (!item.sellerPhone) return;
@@ -83,7 +85,7 @@ const LeaseRow: FC<{ item: LeaseExpiringItem }> = memo(({ item }) => {
             {/* Icon container — same size/shape/pattern as ListingRow */}
             <div
                 className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 transition-colors duration-200 ${cfg.bg} ${cfg.color}`}
-                onClick={() => router.visit(`/inventory/detail/${item.id}`)}
+                onClick={when('inventory.view_detail', () => router.visit(`/inventory/detail/${item.id}`))}
             >
                 <Icon size={18} aria-hidden="true" />
             </div>
@@ -92,7 +94,7 @@ const LeaseRow: FC<{ item: LeaseExpiringItem }> = memo(({ item }) => {
             <div className="flex-1 min-w-0">
                 <p
                     className="text-sm font-semibold text-text-primary truncate transition-colors duration-150 hover:text-primary"
-                    onClick={() => router.visit(`/inventory/detail/${item.id}`)}
+                    onClick={when('inventory.view_detail', () => router.visit(`/inventory/detail/${item.id}`))}
                 >
                     {item.name}
                 </p>
@@ -109,27 +111,31 @@ const LeaseRow: FC<{ item: LeaseExpiringItem }> = memo(({ item }) => {
 
             {/* Actions — same container style as ListingRow "View" button */}
             <div className="flex-shrink-0 flex items-center gap-1.5">
-                <button
-                    type="button"
-                    onClick={handleRelist}
-                    disabled={isRelisting}
-                    aria-label={`Re-list ${item.name}`}
-                    className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-red-700 bg-white border border-red-700 rounded-md focus:outline-none disabled:opacity-50"
-                >
-                    <RefreshCw size={11} className={`stroke-[2.5] ${isRelisting ? 'animate-spin' : ''}`} />
-                    Re-list
-                </button>
-
-                {item.sellerPhone && (
+                <Can do="inventory.relist">
                     <button
                         type="button"
-                        onClick={handleWA}
-                        aria-label={`Hubungi seller ${item.sellerName ?? ''} via WhatsApp`}
-                        className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-white border border-border-base text-text-primary rounded-md transition-colors duration-150 focus:outline-none"
+                        onClick={handleRelist}
+                        disabled={isRelisting}
+                        aria-label={`Re-list ${item.name}`}
+                        className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-red-700 bg-white border border-red-700 rounded-md focus:outline-none disabled:opacity-50"
                     >
-                        <Phone size={11} className="stroke-[2.5]" />
-                        Hubungi
+                        <RefreshCw size={11} className={`stroke-[2.5] ${isRelisting ? 'animate-spin' : ''}`} />
+                        Re-list
                     </button>
+                </Can>
+
+                {item.sellerPhone && (
+                    <Can do="seller.one_click_wa">
+                        <button
+                            type="button"
+                            onClick={handleWA}
+                            aria-label={`Hubungi seller ${item.sellerName ?? ''} via WhatsApp`}
+                            className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-white border border-border-base text-text-primary rounded-md transition-colors duration-150 focus:outline-none"
+                        >
+                            <Phone size={11} className="stroke-[2.5]" />
+                            Hubungi
+                        </button>
+                    </Can>
                 )}
             </div>
         </div>

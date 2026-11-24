@@ -43,6 +43,7 @@ import {
 import { type DataTableFeatures } from "@/Components/ui/table-data-features";
 import { Switch } from "@/Components/ui/switch";
 import { toast } from "@/Components/ui/toast";
+import { Can } from "@/lib/access";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/Components/ui/breadcrumb";
 import { CustomerColumns, type CustomerData } from "@/Pages/Customer/_Partials/CustomerColumn";
 
@@ -209,37 +210,45 @@ export default function DetailInventory({ property }: DetailInventoryProps) {
                 pageTitle={property.title}
                 pageDescription={property.full_address ?? `${property.full_address} • ${property.added_date_human}`}
                 action={
-                    <div className="flex gap-2">
-                        <div className="flex gap-2 items-center w-[100px]">
-                            <Switch
-                                id="isPublic"
-                                checked={isPublic}
-                                onCheckedChange={handlePublicToggle}
-                            />
-                            <label htmlFor="isPublic" className="text-sm font-semibold text-text-primary cursor-pointer">Public</label>
-                        </div>
-                        <button
-                            type="button"
-                            onClick={() => router.visit(route('inventory.edit', property.id))}
-                            className="btn btn-secondary"
-                        >
-                            <Edit2 className="w-4 h-4 stroke-[2.5]" />
-                            Edit
-                        </button>
-                        {property.status === 'rented' && property.listing_type_raw === 'rent' && (
+                    <div className="flex gap-2 items-center">
+                        <Can do="inventory.toggle_visibility">
+                            <div className="flex gap-2 items-center w-[100px]">
+                                <Switch
+                                    id="isPublic"
+                                    checked={isPublic}
+                                    onCheckedChange={handlePublicToggle}
+                                />
+                                <label htmlFor="isPublic" className="text-sm font-semibold text-text-primary cursor-pointer">Public</label>
+                            </div>
+                        </Can>
+                        <Can do="inventory.edit">
                             <button
                                 type="button"
-                                onClick={handleRelist}
-                                className="btn btn-primary !bg-amber-600 hover:!bg-amber-700 !border-amber-600"
+                                onClick={() => router.visit(route('inventory.edit', property.id))}
+                                className="btn btn-secondary"
                             >
-                                <RefreshCw className="w-4 h-4 stroke-[2.5]" />
-                                Re-list
+                                <Edit2 className="w-4 h-4 stroke-[2.5]" />
+                                Edit
                             </button>
+                        </Can>
+                        {property.status === 'rented' && property.listing_type_raw === 'rent' && (
+                            <Can do="inventory.relist">
+                                <button
+                                    type="button"
+                                    onClick={handleRelist}
+                                    className="btn btn-primary !bg-amber-600 hover:!bg-amber-700 !border-amber-600"
+                                >
+                                    <RefreshCw className="w-4 h-4 stroke-[2.5]" />
+                                    Re-list
+                                </button>
+                            </Can>
                         )}
-                        <button type="button" onClick={copySecretLink} className="btn btn-primary">
-                            <LinkIcon className="w-4 h-4 stroke-[2.5]" />
-                            Secret Link
-                        </button>
+                        <Can do="inventory.generate_dossier">
+                            <button type="button" onClick={copySecretLink} className="btn btn-primary">
+                                <LinkIcon className="w-4 h-4 stroke-[2.5]" />
+                                Secret Link
+                            </button>
+                        </Can>
                     </div>
                 }
             >
@@ -631,6 +640,7 @@ export default function DetailInventory({ property }: DetailInventoryProps) {
                             )}
 
                             {/* Investor Dossier */}
+                            <Can do="inventory.generate_dossier">
                             <CardPrimary>
                                 <CardPrimaryHeader
                                     title="Investor Dossier"
@@ -670,6 +680,7 @@ export default function DetailInventory({ property }: DetailInventoryProps) {
 
                                 </CardPrimaryContent>
                             </CardPrimary>
+                            </Can>
                         </div>
                     </div>
                 </div>

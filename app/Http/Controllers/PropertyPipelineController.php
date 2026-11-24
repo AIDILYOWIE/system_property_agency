@@ -34,7 +34,7 @@ class PropertyPipelineController extends Controller
     public function updateStatus(Request $request, string $id)
     {
         $validated = $request->validate([
-            'status' => 'required|in:incoming,surveyed,agreed,listed,rejected',
+            'status'        => 'required|in:incoming,surveyed,agreed,listed,rejected',
             'status_reason' => 'nullable|string|max:255',
         ]);
 
