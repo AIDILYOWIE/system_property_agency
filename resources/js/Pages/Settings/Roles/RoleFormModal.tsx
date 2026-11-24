@@ -1,9 +1,10 @@
 import { useState, useCallback, useEffect, memo } from 'react';
 import { router } from '@inertiajs/react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { toast } from '@/Components/ui/toast';
 import {
     Drawer,
+    DrawerClose,
     DrawerContent,
     DrawerHeader,
     DrawerTitle,
@@ -37,12 +38,14 @@ const RoleFormModal = memo(({ open, role, onClose }: Props) => {
     const [submitting, setSubmitting] = useState(false);
 
     useEffect(() => {
-        setName(role?.name ?? '');
-        setDesc(role?.description ?? '');
-        setScope(role?.data_scope ?? 'all_data');
-        setPerms(role?.permissions ?? buildEmptyPermissions(false));
-        setSubmitting(false);
-    }, [role]);
+        if (open) {
+            setName(role?.name ?? '');
+            setDesc(role?.description ?? '');
+            setScope(role?.data_scope ?? 'all_data');
+            setPerms(role?.permissions ?? buildEmptyPermissions(false));
+            setSubmitting(false);
+        }
+    }, [role, open]);
 
     const handlePermChange = useCallback((key: string, value: boolean) => {
         setPerms(prev => ({ ...prev, [key]: value }));
@@ -95,10 +98,10 @@ const RoleFormModal = memo(({ open, role, onClose }: Props) => {
         >
             <DrawerContent
                 style={{ '--drawer-content-width': '32rem' } as React.CSSProperties}
-                className="flex flex-col p-0 rounded-none border-l border-border-base bg-white"
+                className="flex flex-col max-w-full p-0 rounded-none border-l border-border-base bg-white"
             >
                 {/* Header */}
-                <DrawerHeader className="flex items-center justify-between px-6 py-4 border-b border-border-base flex-shrink-0">
+                <DrawerHeader className="flex-row items-center justify-between px-6 py-4 border-b border-border-base flex-shrink-0">
                     <div>
                         <DrawerTitle className="text-base font-semibold text-text-primary">
                             {isEdit ? 'Edit Role' : 'New Role'}
@@ -107,6 +110,12 @@ const RoleFormModal = memo(({ open, role, onClose }: Props) => {
                             {isEdit ? `Editing "${role!.name}"` : 'Buat role kustom baru'}
                         </DrawerDescription>
                     </div>
+                    <DrawerClose
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-canvas transition-colors"
+                        aria-label="Close drawer"
+                    >
+                        <X size={16} />
+                    </DrawerClose>
                 </DrawerHeader>
 
                 {/* Body */}

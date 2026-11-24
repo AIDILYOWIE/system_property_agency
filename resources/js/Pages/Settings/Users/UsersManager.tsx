@@ -3,7 +3,7 @@ import { router } from "@inertiajs/react";
 import { Plus } from "lucide-react";
 import { toast } from "@/Components/ui/toast";
 import { DataTable } from "@/Components/ui/data-table";
-import { getColumns, AppUser, RoleOption, UsersContext } from "./column";
+import { getColumns, AppUser, UsersContext } from "./column";
 import UserFormModal from "./UserFormModal";
 import type { Role } from "../Roles/RoleFormModal";
 
@@ -15,31 +15,25 @@ interface Props {
 }
 
 const UsersManager = memo(({ users, roles }: Props) => {
-    const [isAdding, setIsAdding] = useState(false);
-    const [editId, setEditId] = useState<string | null>(null);
-    const [sheetOpen, setSheetOpen] = useState(false);
-    const [sheetUser, setSheetUser] = useState<AppUser | null>(null);
+    // Drawer state — null = create mode, AppUser object = edit mode
+    const [drawerOpen, setDrawerOpen] = useState(false);
+    const [activeUser, setActiveUser] = useState<AppUser | null>(null);
 
-    const [form, setForm] = useState({
-        name: "",
-        email: "",
-        phone: "",
-        role_id: null as number | null,
-        status: "active" as "active" | "suspended",
-    });
-
-    const resetForm = () => {
-        setForm({ name: "", email: "", phone: "", role_id: null, status: "active" });
-        setIsAdding(false);
-        setEditId(null);
-    };
-
-    const handleOpenModal = useCallback((user: AppUser) => {
-        setSheetUser(user);
-        setSheetOpen(true);
+    // Open drawer for create (user = null)
+    const handleAdd = useCallback(() => {
+        setActiveUser(null);
+        setDrawerOpen(true);
     }, []);
 
-    const closeModal = useCallback(() => setSheetOpen(false), []);
+    // Open drawer for edit (user = selected user)
+    const handleOpenModal = useCallback((user: AppUser) => {
+        setActiveUser(user);
+        setDrawerOpen(true);
+    }, []);
+
+    const handleClose = useCallback(() => {
+        setDrawerOpen(false);
+    }, []);
 
     const handleToggleStatus = useCallback((user: AppUser) => {
         if (user.role?.is_system) {
@@ -57,44 +51,15 @@ const UsersManager = memo(({ users, roles }: Props) => {
         });
     }, []);
 
-    // Prepend empty row when adding (id = "__new__" sentinel)
-    const tableData = useMemo(() => {
-        if (isAdding) {
-            const emptyRow: AppUser = {
-                id: "__new__",
-                name: "",
-                email: "",
-                phone: null,
-                status: "active",
-                role_id: null,
-                role: null,
-                permission_overrides: null,
-                last_login_at: null,
-                created_at: "",
-            };
-            return [emptyRow, ...users];
-        }
-        return users;
-    }, [isAdding, users]);
-
     const columns = useMemo(() => getColumns(), []);
 
-    const roleOptions: RoleOption[] = useMemo(
-        () => roles.map((r) => ({ id: r.id, name: r.name, is_system: r.is_system })),
-        [roles]
+    const contextValue = useMemo(
+        () => ({
+            handleOpenModal,
+            handleToggleStatus,
+        }),
+        [handleOpenModal, handleToggleStatus]
     );
-
-    const contextValue = {
-        editId,
-        form,
-        setForm,
-        roles: roleOptions,
-        handleOpenModal,
-        handleToggleStatus,
-        resetForm,
-        setIsAdding,
-        setEditId,
-    };
 
     return (
         <UsersContext.Provider value={contextValue}>
@@ -102,26 +67,25 @@ const UsersManager = memo(({ users, roles }: Props) => {
                 {/* Header */}
                 <div className="flex items-center justify-between mb-4">
                     <h2 className="text-lg font-bold text-gray-800">Daftar User</h2>
-                    {!isAdding && !editId && (
-                        <button
-                            id="btn-add-user"
-                            onClick={() => {
-                                setIsAdding(true);
-                                setForm({ name: "", email: "", phone: "", role_id: null, status: "active" });
-                                setEditId(null);
-                            }}
-                            className="btn btn-primary text-sm flex items-center gap-1"
-                        >
-                            <Plus className="w-4 h-4" /> Add User
-                        </button>
-                    )}
+                    <button
+                        id="btn-add-user"
+                        onClick={handleAdd}
+                        className="btn btn-primary text-sm flex items-center gap-1"
+                    >
+                        <Plus className="w-4 h-4" /> Add User
+                    </button>
                 </div>
 
-                <DataTable columns={columns} data={tableData} />
+                <DataTable columns={columns} data={users} />
             </div>
 
-            {/* Sheet — always mounted so close animation works */}
-            <UserFormModal open={sheetOpen} user={sheetUser} roles={roles} onClose={closeModal} />
+            {/* Drawer — always mounted so close animation plays correctly */}
+            <UserFormModal
+                open={drawerOpen}
+                user={activeUser}
+                roles={roles}
+                onClose={handleClose}
+            />
         </UsersContext.Provider>
     );
 });

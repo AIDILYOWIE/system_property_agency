@@ -1,9 +1,10 @@
 import { useState, useCallback, useEffect, memo } from 'react';
 import { router } from '@inertiajs/react';
-import { ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react';
+import { ChevronDown, ChevronUp, Eye, EyeOff, X } from 'lucide-react';
 import { toast } from '@/Components/ui/toast';
 import {
     Drawer,
+    DrawerClose,
     DrawerContent,
     DrawerHeader,
     DrawerTitle,
@@ -46,15 +47,19 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
     const [submitting, setSubmitting] = useState(false);
 
     useEffect(() => {
-        setName(user?.name ?? '');
-        setEmail(user?.email ?? '');
-        setPhone(user?.phone ?? '');
-        setRoleId(user?.role_id ?? '');
-        setStatus(user?.status ?? 'active');
-        setPassword('');
-        setOverrides(user?.permission_overrides ?? {});
-        setSubmitting(false);
-    }, [user]);
+        if (open) {
+            setName(user?.name ?? '');
+            setEmail(user?.email ?? '');
+            setPhone(user?.phone ?? '');
+            setRoleId(user?.role_id ?? '');
+            setStatus(user?.status ?? 'active');
+            setPassword('');
+            setShowPw(false);
+            setOverrides(user?.permission_overrides ?? {});
+            setShowOverride(false);
+            setSubmitting(false);
+        }
+    }, [user, open]);
 
     const selectedRole = roles.find(r => r.id === roleId);
     const basePerms: Permissions = selectedRole?.permissions ?? buildEmptyPermissions(false);
@@ -114,11 +119,11 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
             swipeDirection="right"
         >
             <DrawerContent
-                style={{ '--drawer-content-width': '32rem' } as React.CSSProperties}
-                className="flex flex-col p-0 rounded-none border-l border-border-base bg-white"
+                style={{ '--drawer-content-width': '400px', width: '400px' } as React.CSSProperties}
+                className="flex flex-col w-[400px] max-w-full p-0 rounded-none border-l border-border-base bg-white"
             >
                 {/* Header */}
-                <DrawerHeader className="flex items-center justify-between px-6 py-4 border-b border-border-base flex-shrink-0">
+                <DrawerHeader className="flex-row items-center justify-between px-6 py-4 border-b border-border-base flex-shrink-0">
                     <div>
                         <DrawerTitle className="text-base font-semibold text-text-primary">
                             {isEdit ? 'Edit User' : 'New User'}
@@ -127,6 +132,12 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
                             {isEdit ? `Editing "${user!.name}"` : 'Tambah akun karyawan baru'}
                         </DrawerDescription>
                     </div>
+                    <DrawerClose
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-canvas transition-colors"
+                        aria-label="Close drawer"
+                    >
+                        <X size={16} />
+                    </DrawerClose>
                 </DrawerHeader>
 
                 {/* Body */}

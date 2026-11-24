@@ -1,6 +1,5 @@
 import React, { createContext, useContext } from "react";
 import { Edit2, MoreHorizontal, UserCheck, UserX } from "lucide-react";
-import { Input } from "@/Components/ui/input";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -32,7 +31,12 @@ export interface RoleOption {
 
 // ─── Context ──────────────────────────────────────────────────────────────────
 
-export const UsersContext = createContext<any>(null);
+interface UsersContextValue {
+    handleOpenModal: (user: AppUser) => void;
+    handleToggleStatus: (user: AppUser) => void;
+}
+
+export const UsersContext = createContext<UsersContextValue | null>(null);
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -48,74 +52,32 @@ function formatDate(iso: string | null): string {
 // ─── Cells ────────────────────────────────────────────────────────────────────
 
 const NameCell = ({ row }: { row: any }) => {
-    const { editId, form, setForm } = useContext(UsersContext);
     const user: AppUser = row.original;
-    const isEditing = editId === user.id || user.id === "__new__";
 
     return (
         <div className="px-6 py-4">
-            {isEditing ? (
-                <Input
-                    className="!bg-canvas w-full"
-                    placeholder="Nama lengkap karyawan"
-                    value={form.name}
-                    onChange={(e: any) => setForm((prev: any) => ({ ...prev, name: e.target.value }))}
-                />
-            ) : (
-                <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 rounded-full bg-primary-light text-primary flex items-center justify-center text-xs font-bold flex-shrink-0 select-none">
-                        {user.name?.[0]?.toUpperCase() ?? "?"}
-                    </div>
-                    <span className="font-medium text-[13px] text-gray-800">{user.name}</span>
+            <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-full bg-primary-light text-primary flex items-center justify-center text-xs font-bold flex-shrink-0 select-none">
+                    {user.name?.[0]?.toUpperCase() ?? "?"}
                 </div>
-            )}
+                <span className="font-medium text-[13px] text-gray-800">{user.name}</span>
+            </div>
         </div>
     );
 };
 
 const EmailCell = ({ row }: { row: any }) => {
-    const { editId, form, setForm } = useContext(UsersContext);
     const user: AppUser = row.original;
-    const isEditing = editId === user.id || user.id === "__new__";
 
     return (
         <div className="px-6 py-4">
-            {isEditing ? (
-                <Input
-                    className="!bg-canvas w-full"
-                    type="email"
-                    placeholder="email@contoh.com"
-                    value={form.email}
-                    onChange={(e: any) => setForm((prev: any) => ({ ...prev, email: e.target.value }))}
-                />
-            ) : (
-                <span className="text-[13px] text-gray-600">{user.email}</span>
-            )}
+            <span className="text-[13px] text-gray-600">{user.email}</span>
         </div>
     );
 };
 
 const RoleCell = ({ row }: { row: any }) => {
-    const { editId, form, setForm, roles } = useContext(UsersContext);
     const user: AppUser = row.original;
-    const isEditing = editId === user.id || user.id === "__new__";
-
-    if (isEditing) {
-        return (
-            <div className="px-6 py-4">
-                <select
-                    value={form.role_id ?? ""}
-                    onChange={(e) => setForm((prev: any) => ({ ...prev, role_id: Number(e.target.value) || null }))}
-                    className="h-9 w-full px-2 text-sm rounded-lg border border-border-base bg-white focus:outline-none focus:border-primary/60 transition-colors"
-                >
-                    <option value="">Pilih role...</option>
-                    {(roles as RoleOption[]).map((r) => (
-                        <option key={r.id} value={r.id}>{r.name}</option>
-                    ))}
-                </select>
-            </div>
-        );
-    }
 
     return (
         <div className="px-6 py-4">
@@ -158,11 +120,11 @@ const LastLoginCell = ({ row }: { row: any }) => {
 };
 
 const ActionsCell = ({ row }: { row: any }) => {
-    const { handleOpenModal, handleToggleStatus } = useContext(UsersContext);
+    const ctx = useContext(UsersContext);
     const user: AppUser = row.original;
-    const isNewRow = user.id === "__new__";
 
-    if (isNewRow) return null;
+    if (!ctx) return null;
+    const { handleOpenModal, handleToggleStatus } = ctx;
 
     const isSuperAdmin = user.role?.is_system === true;
 
