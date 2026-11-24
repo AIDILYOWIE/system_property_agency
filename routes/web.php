@@ -84,6 +84,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
         Route::post('/users', [UserController::class, 'store'])->name('settings.users.store');
         Route::put('/users/{id}', [UserController::class, 'update'])->name('settings.users.update');
         Route::patch('/users/{id}/status', [UserController::class, 'toggleStatus'])->name('settings.users.toggle-status');
+        Route::post('/users/{id}/resend-activation', [UserController::class, 'resendActivation'])->name('settings.users.resend-activation');
     });
 
     Route::get('/new-lead', [NewLeadController::class, 'index'])->name('new-lead');

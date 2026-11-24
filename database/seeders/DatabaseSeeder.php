@@ -23,12 +23,15 @@ class DatabaseSeeder extends Seeder
         User::updateOrCreate(
             ['email' => 'owner@chrisproperty.com'],
             [
-                'name'                 => 'Owner',
-                'phone'                => '6281234567890',
-                'password'             => Hash::make('password123'),
-                'role_id'              => $superAdminRole?->id,
-                'status'               => 'active',
-                'permission_overrides' => null,
+                'name'                  => 'Owner',
+                'phone'                 => '6281234567890',
+                'password'              => Hash::make('password123'),
+                'role_id'               => $superAdminRole?->id,
+                'status'                => 'active',
+                'email_verified_at'     => now(),
+                'activation_token_hash' => null,
+                'must_change_password'  => false,
+                'permission_overrides'  => null,
             ]
         );
     }

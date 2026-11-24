@@ -1,7 +1,19 @@
-import { useState, useCallback, useEffect, memo } from 'react';
+import { useState, useCallback, useEffect, useMemo, memo } from 'react';
 import { router } from '@inertiajs/react';
-import { ChevronDown, ChevronUp, Eye, EyeOff, X } from 'lucide-react';
+import {
+    ChevronDown,
+    ChevronUp,
+    Eye,
+    EyeOff,
+    KeyRound,
+    Loader2,
+    Mail,
+    MailCheck,
+    Phone,
+    X,
+} from 'lucide-react';
 import { toast } from '@/Components/ui/toast';
+import { Button } from '@/Components/ui/button';
 import {
     Drawer,
     DrawerClose,
@@ -11,24 +23,63 @@ import {
     DrawerDescription,
     DrawerFooter,
 } from '@/Components/ui/drawer';
+import {
+    Field,
+    FieldDescription,
+    FieldGroup,
+    FieldLabel,
+} from '@/Components/ui/field';
+import { Input } from '@/Components/ui/input';
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupButton,
+    InputGroupInput,
+} from '@/Components/ui/input-group';
+import {
+    Select,
+    SelectContent,
+    SelectGroup,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/Components/ui/select';
 import PermissionMatrix, { Permissions, buildEmptyPermissions } from '../Roles/PermissionMatrix';
 import type { AppUser } from './column';
 import type { Role } from '../Roles/RoleFormModal';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
+type CredentialMode = 'activation_email' | 'temporary_password';
+
 interface Props {
     open: boolean;
-    user: AppUser | null;   // null = create mode
+    user: AppUser | null; // null = create mode
     roles: Role[];
     onClose: () => void;
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+const PASSWORD_COMPLEXITY_REGEX = /^(?=.*[a-zA-Z])(?=.*\d).{8,}$/;
 
-function applyOverrides(base: Permissions, overrides: Permissions | null): Permissions {
-    return { ...base, ...(overrides ?? {}) };
-}
+const CREDENTIAL_OPTIONS: {
+    mode: CredentialMode;
+    title: string;
+    description: string;
+    icon: typeof MailCheck;
+}[] = [
+    {
+        mode: 'activation_email',
+        title: 'Email Aktivasi (Direkomendasikan)',
+        description: 'Kirim tautan 72 jam untuk verifikasi & buat password.',
+        icon: MailCheck,
+    },
+    {
+        mode: 'temporary_password',
+        title: 'Password Sementara',
+        description: 'Wajib ganti password saat login pertama.',
+        icon: KeyRound,
+    },
+];
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -40,6 +91,7 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
     const [phone, setPhone] = useState(user?.phone ?? '');
     const [roleId, setRoleId] = useState<number | ''>(user?.role_id ?? '');
     const [status, setStatus] = useState<'active' | 'suspended'>(user?.status ?? 'active');
+    const [credentialMode, setCredentialMode] = useState<CredentialMode>('activation_email');
     const [password, setPassword] = useState('');
     const [showPw, setShowPw] = useState(false);
     const [overrides, setOverrides] = useState<Permissions>(user?.permission_overrides ?? {});
@@ -53,6 +105,7 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
             setPhone(user?.phone ?? '');
             setRoleId(user?.role_id ?? '');
             setStatus(user?.status ?? 'active');
+            setCredentialMode('activation_email');
             setPassword('');
             setShowPw(false);
             setOverrides(user?.permission_overrides ?? {});
@@ -61,11 +114,25 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
         }
     }, [user, open]);
 
-    const selectedRole = roles.find(r => r.id === roleId);
-    const basePerms: Permissions = selectedRole?.permissions ?? buildEmptyPermissions(false);
+    const roleItems = useMemo(
+        () => roles.map((r) => ({ value: String(r.id), label: r.name })),
+        [roles],
+    );
+
+    const selectedRole = useMemo(
+        () => roles.find((r) => r.id === roleId),
+        [roles, roleId],
+    );
+
+    const basePerms: Permissions = useMemo(
+        () => selectedRole?.permissions ?? buildEmptyPermissions(false),
+        [selectedRole],
+    );
+
+    const overrideCount = Object.keys(overrides).length;
 
     const handleOverrideChange = useCallback((key: string, value: boolean | null) => {
-        setOverrides(prev => {
+        setOverrides((prev) => {
             const next = { ...prev };
             if (value === null) delete next[key];
             else next[key] = value;
@@ -73,13 +140,41 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
         });
     }, []);
 
+    const toggleShowPassword = useCallback(() => {
+        setShowPw((prev) => !prev);
+    }, []);
+
+    const toggleShowOverride = useCallback(() => {
+        setShowOverride((prev) => !prev);
+    }, []);
+
     const handleSubmit = () => {
-        if (!name.trim() || !email.trim() || !roleId) {
-            toast.add({ title: 'Error', description: 'Nama, Email, dan Role wajib diisi.', type: 'error' });
+        if (!name.trim() || !email.trim() || !phone.trim() || !roleId) {
+            toast.add({
+                title: 'Error',
+                description: 'Nama, Email, WhatsApp, dan Role wajib diisi.',
+                type: 'error',
+            });
             return;
         }
-        if (!isEdit && !password) {
-            toast.add({ title: 'Error', description: 'Password wajib diisi untuk user baru.', type: 'error' });
+
+        if (!isEdit && credentialMode === 'temporary_password') {
+            if (!PASSWORD_COMPLEXITY_REGEX.test(password)) {
+                toast.add({
+                    title: 'Error',
+                    description: 'Password sementara wajib minimal 8 karakter huruf dan angka.',
+                    type: 'error',
+                });
+                return;
+            }
+        }
+
+        if (isEdit && password && !PASSWORD_COMPLEXITY_REGEX.test(password)) {
+            toast.add({
+                title: 'Error',
+                description: 'Password baru wajib minimal 8 karakter huruf dan angka.',
+                type: 'error',
+            });
             return;
         }
 
@@ -88,15 +183,19 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
         const payload = {
             name: name.trim(),
             email: email.trim(),
-            phone: phone.trim() || null,
+            phone: phone.trim(),
             role_id: roleId,
             status,
-            permission_overrides: Object.keys(overrides).length > 0 ? overrides : null,
+            credential_mode: credentialMode,
+            permission_overrides: overrideCount > 0 ? overrides : null,
             ...(password ? { password } : {}),
         };
 
         const opts = {
-            onSuccess: () => { setSubmitting(false); onClose(); },
+            onSuccess: () => {
+                setSubmitting(false);
+                onClose();
+            },
             onError: (err: Record<string, string>) => {
                 setSubmitting(false);
                 const msg = Object.values(err)[0] ?? 'Terjadi kesalahan.';
@@ -111,16 +210,23 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
         }
     };
 
+    const emailChangedOnVerifiedUser =
+        isEdit &&
+        Boolean(user?.email_verified_at) &&
+        email.trim().toLowerCase() !== (user?.email ?? '').toLowerCase();
+
     return (
         <Drawer
             open={open}
-            onOpenChange={(isOpen) => { if (!isOpen) onClose(); }}
+            onOpenChange={(isOpen) => {
+                if (!isOpen) onClose();
+            }}
             modal={true}
             swipeDirection="right"
         >
             <DrawerContent
                 style={{ '--drawer-content-width': '400px', width: '400px' } as React.CSSProperties}
-                className="flex flex-col w-[400px] max-w-full p-0 rounded-none border-l border-border-base bg-white"
+                className="flex flex-col w-[400px] max-w-full p-0 rounded-none border-l border-border-base bg-surface"
             >
                 {/* Header */}
                 <DrawerHeader className="flex-row items-center justify-between px-6 py-4 border-b border-border-base flex-shrink-0">
@@ -128,151 +234,291 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
                         <DrawerTitle className="text-base font-semibold text-text-primary">
                             {isEdit ? 'Edit User' : 'New User'}
                         </DrawerTitle>
-                        <DrawerDescription className="text-xs text-text-muted mt-0.5">
-                            {isEdit ? `Editing "${user!.name}"` : 'Tambah akun karyawan baru'}
+                        <DrawerDescription className="text-xs text-text-muted mt-1">
+                            {isEdit ? user!.name : 'Tambah akun karyawan baru'}
                         </DrawerDescription>
                     </div>
                     <DrawerClose
-                        className="w-8 h-8 rounded-lg flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-canvas transition-colors"
-                        aria-label="Close drawer"
+                        render={
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label="Tutup panel"
+                                className="size-8 rounded-lg text-text-muted hover:text-text-primary hover:bg-canvas"
+                            />
+                        }
                     >
                         <X size={16} />
                     </DrawerClose>
                 </DrawerHeader>
 
                 {/* Body */}
-                <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
-
-                    {/* Name */}
-                    <div>
-                        <label className="block text-sm font-medium text-text-primary mb-1" htmlFor="u-name">
-                            Full Name <span className="text-error">*</span>
-                        </label>
-                        <input id="u-name" type="text" value={name} onChange={e => setName(e.target.value)}
-                            placeholder="Nama lengkap karyawan"
-                            className="w-full h-9 px-3 text-sm rounded-lg border border-border-base focus:outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/20 transition-colors" />
-                    </div>
-
-                    {/* Email */}
-                    <div>
-                        <label className="block text-sm font-medium text-text-primary mb-1" htmlFor="u-email">
-                            Email <span className="text-error">*</span>
-                        </label>
-                        <input id="u-email" type="email" value={email} onChange={e => setEmail(e.target.value)}
-                            placeholder="email@example.com"
-                            className="w-full h-9 px-3 text-sm rounded-lg border border-border-base focus:outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/20 transition-colors" />
-                    </div>
-
-                    {/* Phone */}
-                    <div>
-                        <label className="block text-sm font-medium text-text-primary mb-1" htmlFor="u-phone">
-                            Phone / WhatsApp
-                        </label>
-                        <input id="u-phone" type="text" value={phone} onChange={e => setPhone(e.target.value)}
-                            placeholder="08xxxxxxxxxx"
-                            className="w-full h-9 px-3 text-sm rounded-lg border border-border-base focus:outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/20 transition-colors" />
-                    </div>
-
-                    {/* Role */}
-                    <div>
-                        <label className="block text-sm font-medium text-text-primary mb-1" htmlFor="u-role">
-                            Role <span className="text-error">*</span>
-                        </label>
-                        <select id="u-role" value={roleId} onChange={e => setRoleId(Number(e.target.value) || '')}
-                            className="w-full h-9 px-3 text-sm rounded-lg border border-border-base focus:outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/20 transition-colors bg-white">
-                            <option value="">Pilih role...</option>
-                            {roles.map(r => (
-                                <option key={r.id} value={r.id}>{r.name}</option>
-                            ))}
-                        </select>
-                    </div>
-
-                    {/* Status */}
-                    <div>
-                        <label className="block text-sm font-medium text-text-primary mb-2">Status Akun</label>
-                        <div className="grid grid-cols-2 gap-2">
-                            {(['active', 'suspended'] as const).map(s => (
-                                <button key={s} type="button" onClick={() => setStatus(s)}
-                                    className={`px-3 py-2 rounded-lg border text-sm font-medium transition-all
-                                        ${status === s
-                                            ? s === 'active'
-                                                ? 'border-success bg-success/10 text-success'
-                                                : 'border-error bg-error/10 text-error'
-                                            : 'border-border-base text-text-muted hover:border-border-base/80'
-                                        }`}
-                                >
-                                    {s === 'active' ? 'Active' : 'Suspended'}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* Password */}
-                    <div>
-                        <label className="block text-sm font-medium text-text-primary mb-1" htmlFor="u-password">
-                            Password {isEdit && <span className="text-xs text-text-muted font-normal">(kosongkan jika tidak diganti)</span>}
-                            {!isEdit && <span className="text-error">*</span>}
-                        </label>
-                        <div className="relative">
-                            <input
-                                id="u-password"
-                                type={showPw ? 'text' : 'password'}
-                                value={password}
-                                onChange={e => setPassword(e.target.value)}
-                                placeholder="Min. 8 karakter"
-                                className="w-full h-9 pl-3 pr-10 text-sm rounded-lg border border-border-base focus:outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/20 transition-colors"
+                <div className="flex-1 overflow-y-auto p-6">
+                    <FieldGroup className="gap-4">
+                        {/* Full Name */}
+                        <Field>
+                            <FieldLabel htmlFor="u-name" required>
+                                Nama Lengkap
+                            </FieldLabel>
+                            <Input
+                                id="u-name"
+                                type="text"
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                placeholder="Nama lengkap karyawan"
+                                className="!bg-canvas py-2"
                             />
-                            <button type="button" onClick={() => setShowPw(v => !v)}
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary">
-                                {showPw ? <EyeOff size={14} /> : <Eye size={14} />}
-                            </button>
-                        </div>
-                    </div>
+                        </Field>
 
-                    {/* Permission Override (accordion) */}
-                    {roleId && (
-                        <div className="border border-border-base rounded-lg overflow-hidden">
-                            <button type="button" onClick={() => setShowOverride(v => !v)}
-                                className="flex items-center justify-between w-full px-4 py-3 text-sm font-medium text-text-primary hover:bg-canvas transition-colors">
-                                <div className="flex items-center gap-2">
-                                    <span>Custom Permission Override</span>
-                                    {Object.keys(overrides).length > 0 && (
-                                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-info/10 text-info font-semibold">
-                                            {Object.keys(overrides).length} override
-                                        </span>
-                                    )}
-                                </div>
-                                {showOverride ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                            </button>
-                            {showOverride && (
-                                <div className="px-4 pb-4 pt-1 border-t border-border-base">
-                                    <p className="text-xs text-text-muted mb-3">
-                                        Override mengesampingkan izin dari role — berlaku khusus untuk user ini.
-                                    </p>
-                                    <PermissionMatrix
-                                        permissions={basePerms}
-                                        onChange={() => { }}
-                                        overrides={overrides}
-                                        onOverrideChange={handleOverrideChange}
-                                    />
-                                </div>
+                        {/* Email */}
+                        <Field>
+                            <FieldLabel htmlFor="u-email" required>
+                                Email
+                            </FieldLabel>
+                            <InputGroup className="bg-canvas">
+                                <InputGroupInput
+                                    id="u-email"
+                                    type="email"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    placeholder="nama@chrisproperty.com"
+                                    className="!bg-canvas py-2"
+                                />
+                                <InputGroupAddon align="inline-end" className="pr-3">
+                                    <Mail size={16} aria-hidden="true" />
+                                </InputGroupAddon>
+                            </InputGroup>
+                            {emailChangedOnVerifiedUser && (
+                                <FieldDescription className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                                    Tautan verifikasi dikirim ke email baru. Email lama tetap aktif hingga dikonfirmasi.
+                                </FieldDescription>
                             )}
-                        </div>
-                    )}
+                        </Field>
+
+                        {/* Phone / WhatsApp */}
+                        <Field>
+                            <FieldLabel htmlFor="u-phone" required>
+                                WhatsApp
+                            </FieldLabel>
+                            <InputGroup className="bg-canvas">
+                                <InputGroupInput
+                                    id="u-phone"
+                                    type="text"
+                                    value={phone}
+                                    onChange={(e) => setPhone(e.target.value)}
+                                    placeholder="08xxxxxxxxxx"
+                                    className="!bg-canvas py-2"
+                                />
+                                <InputGroupAddon align="inline-end" className="pr-3">
+                                    <Phone size={16} aria-hidden="true" />
+                                </InputGroupAddon>
+                            </InputGroup>
+                        </Field>
+
+                        {/* Role */}
+                        <Field>
+                            <FieldLabel htmlFor="u-role" required>
+                                Role
+                            </FieldLabel>
+                            <Select
+                                items={roleItems}
+                                value={roleId ? String(roleId) : ''}
+                                onValueChange={(val) => setRoleId(val ? Number(val) : '')}
+                            >
+                                <SelectTrigger id="u-role" className="!bg-canvas py-2">
+                                    <SelectValue placeholder="Pilih role" />
+                                </SelectTrigger>
+                                <SelectContent className="font-sans">
+                                    <SelectGroup>
+                                        {roleItems.map((item) => (
+                                            <SelectItem key={item.value} value={item.value}>
+                                                {item.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                        </Field>
+
+                        {/* Status */}
+                        <Field>
+                            <FieldLabel>Status</FieldLabel>
+                            <div className="grid grid-cols-2 gap-2">
+                                {(['active', 'suspended'] as const).map((s) => {
+                                    const isSelected = status === s;
+                                    return (
+                                        <Button
+                                            key={s}
+                                            type="button"
+                                            variant="outline"
+                                            onClick={() => setStatus(s)}
+                                            className={`h-9 rounded-lg text-sm font-medium ${
+                                                isSelected
+                                                    ? s === 'active'
+                                                        ? 'border-primary bg-primary-light text-primary hover:bg-primary-light hover:text-primary'
+                                                        : 'border-danger bg-danger/10 text-danger hover:bg-danger/15 hover:text-danger'
+                                                    : 'border-border-base bg-surface text-text-secondary hover:bg-canvas'
+                                            }`}
+                                        >
+                                            {s === 'active' ? 'Active' : 'Suspended'}
+                                        </Button>
+                                    );
+                                })}
+                            </div>
+                        </Field>
+
+                        {/* Initial Credential Option (Create Mode — US 5.2 & US 6.2) */}
+                        {!isEdit && (
+                            <Field>
+                                <FieldLabel>Kredensial Awal</FieldLabel>
+                                <div className="flex flex-col gap-2">
+                                    {CREDENTIAL_OPTIONS.map(({ mode, title, description, icon: Icon }) => {
+                                        const isSelected = credentialMode === mode;
+                                        return (
+                                            <Button
+                                                key={mode}
+                                                type="button"
+                                                variant="outline"
+                                                onClick={() => {
+                                                    setCredentialMode(mode);
+                                                    if (mode === 'activation_email') {
+                                                        setPassword('');
+                                                    }
+                                                }}
+                                                className={`w-full h-auto p-3 rounded-lg justify-start items-start gap-3 whitespace-normal text-left ${
+                                                    isSelected
+                                                        ? 'border-primary bg-primary-light text-primary hover:bg-primary-light hover:text-primary'
+                                                        : 'border-border-base bg-surface text-text-secondary hover:bg-canvas'
+                                                }`}
+                                            >
+                                                <Icon size={16} className="mt-0.5 flex-shrink-0" />
+                                                <div className="flex flex-col gap-1">
+                                                    <span className="text-xs font-semibold leading-none">
+                                                        {title}
+                                                    </span>
+                                                    <span className="text-xs font-normal opacity-80 leading-snug">
+                                                        {description}
+                                                    </span>
+                                                </div>
+                                            </Button>
+                                        );
+                                    })}
+                                </div>
+                            </Field>
+                        )}
+
+                        {/* Password Input (Temporary Password in Create mode, or optional reset in Edit mode) */}
+                        {(isEdit || credentialMode === 'temporary_password') && (
+                            <Field>
+                                <FieldLabel
+                                    htmlFor="u-password"
+                                    required={!isEdit}
+                                    optional={isEdit}
+                                >
+                                    Password Sementara
+                                </FieldLabel>
+                                <InputGroup className="bg-canvas">
+                                    <InputGroupInput
+                                        id="u-password"
+                                        type={showPw ? 'text' : 'password'}
+                                        value={password}
+                                        onChange={(e) => setPassword(e.target.value)}
+                                        placeholder="Min. 8 karakter (huruf & angka)"
+                                        className="!bg-canvas py-2"
+                                    />
+                                    <InputGroupAddon align="inline-end" className="pr-2">
+                                        <InputGroupButton
+                                            type="button"
+                                            size="icon-xs"
+                                            variant="ghost"
+                                            onClick={toggleShowPassword}
+                                            aria-label={
+                                                showPw ? 'Sembunyikan password' : 'Tampilkan password'
+                                            }
+                                            className="text-text-muted hover:text-text-primary"
+                                        >
+                                            {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                                        </InputGroupButton>
+                                    </InputGroupAddon>
+                                </InputGroup>
+                                <FieldDescription className="text-xs text-text-muted">
+                                    {isEdit
+                                        ? 'Kosongkan jika tidak ingin mereset password.'
+                                        : 'Minimal 8 karakter kombinasi huruf dan angka.'}
+                                </FieldDescription>
+                            </Field>
+                        )}
+
+                        {/* Permission Override (accordion) */}
+                        {roleId && (
+                            <div className="border border-border-base rounded-lg overflow-hidden">
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    onClick={toggleShowOverride}
+                                    className="flex items-center justify-between w-full h-11 px-4 rounded-none text-sm font-medium text-text-primary hover:bg-canvas"
+                                >
+                                    <div className="flex items-center gap-2">
+                                        <span>Izin Kustom</span>
+                                        {overrideCount > 0 && (
+                                            <span className="font-mono tabular-nums text-xs px-2 py-0.5 rounded-full bg-primary-light text-primary font-semibold">
+                                                {overrideCount}
+                                            </span>
+                                        )}
+                                    </div>
+                                    {showOverride ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                                </Button>
+                                {showOverride && (
+                                    <div className="p-4 border-t border-border-base">
+                                        <FieldDescription className="text-xs text-text-muted mb-3">
+                                            Mengesampingkan izin bawaan role khusus untuk user ini.
+                                        </FieldDescription>
+                                        <PermissionMatrix
+                                            permissions={basePerms}
+                                            onChange={() => {}}
+                                            overrides={overrides}
+                                            onOverrideChange={handleOverrideChange}
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </FieldGroup>
                 </div>
 
                 {/* Footer */}
                 <DrawerFooter className="flex-row justify-end gap-2 px-6 py-4 border-t border-border-base flex-shrink-0">
-                    <button type="button" onClick={onClose}
-                        className="px-4 py-2 text-sm font-medium rounded-lg border border-border-base text-text-primary hover:bg-canvas transition-colors">
-                        Cancel
-                    </button>
-                    <button type="button" onClick={handleSubmit} disabled={submitting}
-                        className="px-4 py-2 text-sm font-semibold rounded-lg bg-primary text-white hover:bg-primary-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-                        {submitting ? 'Menyimpan...' : isEdit ? 'Save Changes' : 'Create User'}
-                    </button>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="lg"
+                        onClick={onClose}
+                        className="h-10 px-4 border-border-base bg-surface text-text-primary hover:bg-canvas"
+                    >
+                        Batal
+                    </Button>
+                    <Button
+                        type="button"
+                        size="lg"
+                        onClick={handleSubmit}
+                        disabled={submitting}
+                        className="h-10 px-4 bg-primary text-white hover:bg-primary-hover font-semibold"
+                    >
+                        {submitting ? (
+                            <>
+                                <Loader2 size={16} className="animate-spin" />
+                                <span>Menyimpan...</span>
+                            </>
+                        ) : isEdit ? (
+                            'Simpan Perubahan'
+                        ) : credentialMode === 'activation_email' ? (
+                            'Buat & Kirim Aktivasi'
+                        ) : (
+                            'Buat Akun'
+                        )}
+                    </Button>
                 </DrawerFooter>
-
             </DrawerContent>
         </Drawer>
     );

@@ -17,17 +17,24 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'email_verified_at',
         'password',
         'role_id',
         'phone',
         'status',
         'permission_overrides',
         'last_login_at',
+        'activation_token_hash',
+        'must_change_password',
+        'pending_email',
+        'pending_email_token_hash',
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
+        'activation_token_hash',
+        'pending_email_token_hash',
     ];
 
     protected function casts(): array
@@ -37,6 +44,7 @@ class User extends Authenticatable
             'last_login_at'        => 'datetime',
             'password'             => 'hashed',
             'permission_overrides' => 'array',
+            'must_change_password' => 'boolean',
         ];
     }
 
@@ -49,6 +57,12 @@ class User extends Authenticatable
 
     // ─── Helpers ──────────────────────────────────────────────────────────────
 
+    /** Whether the user is waiting to complete email activation & password setup. */
+    public function isPendingActivation(): bool
+    {
+        return $this->activation_token_hash !== null && $this->email_verified_at === null;
+    }
+
     /** Resolve effective permissions: role base merged with individual overrides. */
     public function resolvedPermissions(): array
     {
@@ -57,7 +71,7 @@ class User extends Authenticatable
 
         return array_merge($base, $overrides);
     }
-        
+
     public function can_do(string $permission): bool
     {
         return (bool) ($this->resolvedPermissions()[$permission] ?? false);

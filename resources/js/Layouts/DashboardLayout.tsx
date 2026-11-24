@@ -3,7 +3,7 @@ import { usePage } from '@inertiajs/react';
 import type { PageProps } from '@/types';
 import { SidebarProvider } from '@/contexts/SidebarContext';
 import Sidebar, { MobileMenuButton, NotificationBell } from '@/Components/Sidebar';
-import { Search } from 'lucide-react';
+import { Search, AlertTriangle } from 'lucide-react';
 import { Toaster, toast } from '@/Components/ui/toast';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -101,7 +101,8 @@ const DashboardLayoutInner: FC<DashboardLayoutProps> = ({
     badgeOverrides = {},
     action,
 }) => {
-    const { flash } = usePage().props as any;
+    const { flash, auth } = usePage<PageProps>().props as any;
+    const showUnverifiedEmailBanner = Boolean(auth?.user && !auth.user.email_verified_at);
 
     useEffect(() => {
         if (flash?.success) {
@@ -142,6 +143,18 @@ const DashboardLayoutInner: FC<DashboardLayoutProps> = ({
                     id="main-content"
                     tabIndex={-1}
                 >
+                    {showUnverifiedEmailBanner && (
+                        <div
+                            role="status"
+                            className="mb-4 flex items-center gap-2.5 rounded-xl border border-warning/30 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-800"
+                        >
+                            <AlertTriangle size={15} className="text-warning flex-shrink-0" aria-hidden="true" />
+                            <span>
+                                Email Anda belum terverifikasi. Hubungi Owner jika email salah.
+                            </span>
+                        </div>
+                    )}
+
                     {/* ── Page Header ─────────────────────────────────────── */}
                     <div className="mb-6 flex justify-between items-center">
                         <div className='flex flex-col gap-1'>

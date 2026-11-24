@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\AccountActivationController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
@@ -9,6 +10,16 @@ use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
+
+// Signed URL routes for combined Account Activation & Email Verification (US 6.2)
+Route::get('activate-account/{user}', [AccountActivationController::class, 'show'])
+    ->name('account.activation.show');
+
+Route::post('activate-account/{user}', [AccountActivationController::class, 'store'])
+    ->name('account.activation.store');
+
+Route::get('verify-new-email/{user}', [AccountActivationController::class, 'verifyNewEmail'])
+    ->name('account.verify-new-email');
 
 Route::middleware('guest')->group(function () {
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
@@ -47,6 +58,12 @@ Route::middleware('auth')->group(function () {
     Route::post('confirm-password', [ConfirmablePasswordController::class, 'store']);
 
     Route::put('password', [PasswordController::class, 'update'])->name('password.update');
+
+    Route::get('account/force-password-change', [AccountActivationController::class, 'showForcePasswordChange'])
+        ->name('account.force-password.show');
+
+    Route::post('account/force-password-change', [AccountActivationController::class, 'updateForcedPassword'])
+        ->name('account.force-password.update');
 
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');

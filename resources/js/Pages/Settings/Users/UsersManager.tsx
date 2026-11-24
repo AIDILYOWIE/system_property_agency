@@ -51,14 +51,25 @@ const UsersManager = memo(({ users, roles }: Props) => {
         });
     }, []);
 
+    const handleResendActivation = useCallback((user: AppUser) => {
+        router.post(route("settings.users.resend-activation", user.id), {}, {
+            preserveScroll: true,
+            onError: (err) => {
+                const msg = Object.values(err)[0] as string ?? "Gagal mengirim ulang email aktivasi.";
+                toast.add({ title: "Error", description: msg, type: "error" });
+            },
+        });
+    }, []);
+
     const columns = useMemo(() => getColumns(), []);
 
     const contextValue = useMemo(
         () => ({
             handleOpenModal,
             handleToggleStatus,
+            handleResendActivation,
         }),
-        [handleOpenModal, handleToggleStatus]
+        [handleOpenModal, handleToggleStatus, handleResendActivation]
     );
 
     return (

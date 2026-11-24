@@ -1,5 +1,5 @@
 import React, { createContext, useContext } from "react";
-import { Edit2, MoreHorizontal, UserCheck, UserX } from "lucide-react";
+import { CheckCircle2, Clock, Edit2, MailPlus, MoreHorizontal, UserCheck, UserX } from "lucide-react";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -14,6 +14,10 @@ export interface AppUser {
     id: string;
     name: string;
     email: string;
+    email_verified_at: string | null;
+    pending_email?: string | null;
+    is_pending_activation?: boolean;
+    must_change_password?: boolean;
     phone: string | null;
     status: "active" | "suspended";
     role_id: number | null;
@@ -34,6 +38,7 @@ export interface RoleOption {
 interface UsersContextValue {
     handleOpenModal: (user: AppUser) => void;
     handleToggleStatus: (user: AppUser) => void;
+    handleResendActivation: (user: AppUser) => void;
 }
 
 export const UsersContext = createContext<UsersContextValue | null>(null);
@@ -68,10 +73,31 @@ const NameCell = ({ row }: { row: any }) => {
 
 const EmailCell = ({ row }: { row: any }) => {
     const user: AppUser = row.original;
+    const isVerified = Boolean(user.email_verified_at);
 
     return (
         <div className="px-6 py-4">
-            <span className="text-[13px] text-gray-600">{user.email}</span>
+            <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[13px] text-gray-600">{user.email}</span>
+                    {isVerified ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary-light text-primary">
+                            <CheckCircle2 size={10} />
+                            Terverifikasi
+                        </span>
+                    ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700">
+                            <Clock size={10} />
+                            Belum Terverifikasi
+                        </span>
+                    )}
+                </div>
+                {user.pending_email && (
+                    <span className="text-[11px] text-amber-700">
+                        Menunggu verifikasi email baru: <strong>{user.pending_email}</strong>
+                    </span>
+                )}
+            </div>
         </div>
     );
 };
@@ -97,14 +123,34 @@ const RoleCell = ({ row }: { row: any }) => {
 
 const StatusCell = ({ row }: { row: any }) => {
     const user: AppUser = row.original;
+
+    if (user.status === "suspended") {
+        return (
+            <div className="px-6 py-4">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-danger/10 text-danger">
+                    <UserX size={10} />
+                    Suspended
+                </span>
+            </div>
+        );
+    }
+
+    if (user.is_pending_activation) {
+        return (
+            <div className="px-6 py-4">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700">
+                    <Clock size={10} />
+                    Menunggu Aktivasi
+                </span>
+            </div>
+        );
+    }
+
     return (
         <div className="px-6 py-4">
-            <span className={`
-                inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium
-                ${user.status === "active" ? "bg-success/10 text-success" : "bg-error/10 text-error"}
-            `}>
-                {user.status === "active" ? <UserCheck size={10} /> : <UserX size={10} />}
-                {user.status === "active" ? "Active" : "Suspended"}
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success">
+                <UserCheck size={10} />
+                Active
             </span>
         </div>
     );
@@ -124,9 +170,10 @@ const ActionsCell = ({ row }: { row: any }) => {
     const user: AppUser = row.original;
 
     if (!ctx) return null;
-    const { handleOpenModal, handleToggleStatus } = ctx;
+    const { handleOpenModal, handleToggleStatus, handleResendActivation } = ctx;
 
     const isSuperAdmin = user.role?.is_system === true;
+    const canResendActivation = !user.email_verified_at && !isSuperAdmin;
 
     return (
         <div
@@ -140,7 +187,7 @@ const ActionsCell = ({ row }: { row: any }) => {
                 >
                     <MoreHorizontal size={14} />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48 font-sans">
+                <DropdownMenuContent align="end" className="w-52 font-sans">
                     <DropdownMenuItem
                         className="cursor-pointer"
                         onClick={(e: any) => { e.stopPropagation(); handleOpenModal(user); }}
@@ -148,6 +195,15 @@ const ActionsCell = ({ row }: { row: any }) => {
                         <Edit2 className="mr-2 h-4 w-4" />
                         <span>Edit User</span>
                     </DropdownMenuItem>
+                    {canResendActivation && (
+                        <DropdownMenuItem
+                            className="cursor-pointer text-primary focus:text-primary focus:bg-primary-light"
+                            onClick={(e: any) => { e.stopPropagation(); handleResendActivation(user); }}
+                        >
+                            <MailPlus className="mr-2 h-4 w-4" />
+                            <span>Kirim Ulang Aktivasi</span>
+                        </DropdownMenuItem>
+                    )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                         className={`cursor-pointer ${isSuperAdmin ? "opacity-40 pointer-events-none" : user.status === "active" ? "text-red-600 focus:text-red-700 focus:bg-red-50" : "text-green-600 focus:text-green-700 focus:bg-green-50"}`}
