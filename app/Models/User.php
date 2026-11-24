@@ -57,7 +57,7 @@ class User extends Authenticatable
 
         return array_merge($base, $overrides);
     }
-
+        
     public function can_do(string $permission): bool
     {
         return (bool) ($this->resolvedPermissions()[$permission] ?? false);

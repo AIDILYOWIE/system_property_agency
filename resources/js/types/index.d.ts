@@ -1,8 +1,11 @@
 export interface User {
-    id: number;
+    id: string;
     name: string;
     email: string;
-    email_verified_at?: string;
+    phone?: string | null;
+    status?: 'active' | 'suspended';
+    role_id?: number | null;
+    email_verified_at?: string | null;
 }
 
 export type PageProps<
@@ -10,5 +13,9 @@ export type PageProps<
 > = T & {
     auth: {
         user: User;
+    };
+    flash?: {
+        success?: string | null;
+        error?: string | null;
     };
 };

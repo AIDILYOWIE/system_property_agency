@@ -2,22 +2,34 @@
 
 namespace Database\Seeders;
 
+use App\Models\Role;
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     public function run(): void
     {
-        // Seed preset roles first
+        // 1. Seed preset roles first (Super Admin, Sales Agent, Admin Staff)
         $this->call(RoleSeeder::class);
 
-        User::factory()->create([
-            'name'  => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        // 2. Retrieve Super Admin role for Owner account
+        $superAdminRole = Role::where('name', 'Super Admin')
+            ->where('is_system', true)
+            ->first();
+
+        // 3. Seed Owner (Super Admin) account
+        User::updateOrCreate(
+            ['email' => 'owner@chrisproperty.com'],
+            [
+                'name'                 => 'Owner',
+                'phone'                => '6281234567890',
+                'password'             => Hash::make('password123'),
+                'role_id'              => $superAdminRole?->id,
+                'status'               => 'active',
+                'permission_overrides' => null,
+            ]
+        );
     }
 }
