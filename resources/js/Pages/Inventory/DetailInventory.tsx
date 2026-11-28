@@ -1,7 +1,6 @@
 import DashboardLayout from "@/Layouts/DashboardLayout";
 import { MapView } from "@/Components/Map";
 import {
-    ChevronLeft,
     AlertCircle,
     Users,
     MapPin,
@@ -11,15 +10,9 @@ import {
     Home,
     LockKeyhole,
     TrendingUp,
-    UserX,
-    Plus,
-    MoreHorizontal,
-    Eye,
     Clock,
-    Activity,
     Lock,
     LayoutGrid,
-    Building2,
 } from "lucide-react";
 import * as icons from "lucide-react";
 import { memo, useState, useEffect, useCallback } from "react";
@@ -29,15 +22,6 @@ import { CardPrimary, CardPrimaryHeader, CardPrimaryContent } from "@/Components
 import SectionCard from "@/Components/SectionCard";
 import { DataTable } from "@/Components/ui/data-table";
 import { router, Link } from "@inertiajs/react";
-import { type ColumnDef } from "@tanstack/react-table";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from "@/Components/ui/dropdown-menu";
-import { type DataTableFeatures } from "@/Components/ui/table-data-features";
 import { toast } from "@/Components/ui/toast";
 import { Can } from "@/lib/access";
 import { PropertyGallery } from "./Partials/PropertyGallery";
@@ -160,8 +144,8 @@ const PropertyPerformanceCard = memo(function PropertyPerformanceCard({
                             isFrozen
                                 ? "border-sky-200 bg-sky-50 opacity-90"
                                 : !isNormal
-                                  ? "bg-red-50/50 border-red-200"
-                                  : "border-border-base"
+                                    ? "bg-red-50/50 border-red-200"
+                                    : "border-border-base"
                         )}
                     >
                         <div>
@@ -171,8 +155,8 @@ const PropertyPerformanceCard = memo(function PropertyPerformanceCard({
                                     isFrozen
                                         ? "text-sky-600"
                                         : !isNormal
-                                          ? "text-red-500"
-                                          : "text-primary"
+                                            ? "text-red-500"
+                                            : "text-primary"
                                 )}
                             />
                         </div>
@@ -184,8 +168,8 @@ const PropertyPerformanceCard = memo(function PropertyPerformanceCard({
                                         isFrozen
                                             ? "text-sky-600"
                                             : !isNormal
-                                              ? "text-red-500"
-                                              : "text-text-muted"
+                                                ? "text-red-500"
+                                                : "text-text-muted"
                                     )}
                                 >
                                     Days on Market
@@ -205,8 +189,8 @@ const PropertyPerformanceCard = memo(function PropertyPerformanceCard({
                                     isFrozen
                                         ? "text-sky-700"
                                         : !isNormal
-                                          ? "text-red-600"
-                                          : "text-text-primary"
+                                            ? "text-red-600"
+                                            : "text-text-primary"
                                 )}
                             >
                                 {daysOnMarket} Days
@@ -260,14 +244,16 @@ const PropertySummaryCard = memo(function PropertySummaryCard({
             <div className="flex flex-col gap-6">
                 <div className="w-full flex justify-between items-start">
                     <div>
-                        <h3 className="text-[28px] font-bold text-text-primary mb-1">
-                            {formatCurrency(property.price, property.currency)}
+                        <div className="flex flex-col md:flex-row md:mb-1 md:items-end">
+                            <h3 className="text-[24px] leading-none sm:text-[28px] font-bold text-text-primary">
+                                {formatCurrency(property.price, property.currency)} /
+                            </h3>
                             {property.listing_type_raw === "rent" && property.rental && (
-                                <span className="text-sm text-text-muted font-medium ml-2">
-                                    / {property.rental.rent_period_label}
-                                </span>
+                                <h4 className="text-sm text-text-muted font-medium sm:ml-2 mb-1 md:mb-0">
+                                    {property.rental.rent_period_label}
+                                </h4>
                             )}
-                        </h3>
+                        </div>
                         {property.listing_type_raw === "rent" && property.rental && (
                             <p className="text-xs text-text-muted">
                                 Min. Lease:{" "}
@@ -278,12 +264,12 @@ const PropertySummaryCard = memo(function PropertySummaryCard({
                         )}
                     </div>
                     <div className="flex gap-2">
-                        <span className="flex w-max h-max items-center gap-1.5 px-3 py-1 text-[10px] rounded-md font-bold bg-[#EAF3EF] text-[#2B805A] uppercase">
+                        <span className="flex w-max h-max items-center gap-1.5 sm:px-3 sm:py-1 px-1.5 py-[5px] text-[10px] sm:rounded-md rounded-sm font-bold bg-[#EAF3EF] text-[#2B805A] uppercase">
                             <div className="w-1.5 h-1.5 rounded-full bg-[#2B805A]"></div>{" "}
                             {property.status}
                         </span>
 
-                        <span className="bg-gray-100 h-max w-max text-gray-500 text-[10px] px-3 py-1 rounded-md font-bold uppercase">
+                        <span className="bg-gray-100 h-max w-max text-gray-500 text-[10px] sm:px-3 sm:py-1 px-1.5 py-[5px] sm:rounded-md rounded-sm font-bold uppercase">
                             {property.listingType}
                         </span>
                     </div>
@@ -342,8 +328,8 @@ const PropertySummaryCard = memo(function PropertySummaryCard({
                         {isDescriptionExpanded
                             ? property.description
                             : property.description.length > 100
-                              ? `${property.description.substring(0, 100)}...`
-                              : property.description}
+                                ? `${property.description.substring(0, 100)}...`
+                                : property.description}
                     </p>
                     {property.description.length > 100 && (
                         <button
@@ -624,45 +610,45 @@ export default function DetailInventory({ property }: DetailInventoryProps) {
 
                             {/* Investor Dossier */}
                             <Can do="inventory.generate_dossier">
-                            <CardPrimary>
-                                <CardPrimaryHeader
-                                    title="Investor Dossier"
-                                    subtitle="Data rahasia untuk VVIP"
-                                    icon={<LockKeyhole size={16} />}
-                                    action={
-                                        <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
-                                            <TrendingUp className="w-4 h-4" />
+                                <CardPrimary>
+                                    <CardPrimaryHeader
+                                        title="Investor Dossier"
+                                        subtitle="Data rahasia untuk VVIP"
+                                        icon={<LockKeyhole size={16} />}
+                                        action={
+                                            <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+                                                <TrendingUp className="w-4 h-4" />
+                                            </div>
+                                        }
+                                    />
+                                    <CardPrimaryContent>
+                                        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                                            <span className="text-xs text-white/70">
+                                                Title Status
+                                            </span>
+                                            <span className="text-sm font-semibold text-white">
+                                                {property.dossier.tenure}
+                                            </span>
                                         </div>
-                                    }
-                                />
-                                <CardPrimaryContent>
-                                    <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                                        <span className="text-xs text-white/70">
-                                            Title Status
-                                        </span>
-                                        <span className="text-sm font-semibold text-white">
-                                            {property.dossier.tenure}
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center justify-between border-b border-white/10 pb-3 mt-3">
-                                        <span className="text-xs text-white/70">
-                                            Projected ROI
-                                        </span>
-                                        <span className="text-sm font-bold text-[#52A77A]">
-                                            {property.dossier.roi} % / Year
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center justify-between mt-3">
-                                        <span className="text-xs text-white/70">
-                                            Zoning
-                                        </span>
-                                        <span className="text-sm font-semibold text-white">
-                                            {property.dossier.zoning}
-                                        </span>
-                                    </div>
+                                        <div className="flex items-center justify-between border-b border-white/10 pb-3 mt-3">
+                                            <span className="text-xs text-white/70">
+                                                Projected ROI
+                                            </span>
+                                            <span className="text-sm font-bold text-[#52A77A]">
+                                                {property.dossier.roi} % / Year
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center justify-between mt-3">
+                                            <span className="text-xs text-white/70">
+                                                Zoning
+                                            </span>
+                                            <span className="text-sm font-semibold text-white">
+                                                {property.dossier.zoning}
+                                            </span>
+                                        </div>
 
-                                </CardPrimaryContent>
-                            </CardPrimary>
+                                    </CardPrimaryContent>
+                                </CardPrimary>
                             </Can>
                         </div>
                     </div>
