@@ -1,36 +1,21 @@
-import DashboardLayout from "@/Layouts/DashboardLayout";
-import { Plus, Download } from "lucide-react";
+import ResourceLayout from "@/Layouts/ResourceLayout";
 import SellerTable from "./Partials/SellerTable";
-import { router } from "@inertiajs/react";
 import { type SellerData } from "./Partials/SellerColumn";
-import { Can } from "@/lib/access";
 
 export default function Seller({ sellers }: { sellers: SellerData[] }) {
     return (
-        <DashboardLayout
+        <ResourceLayout
             pageTitle="Seller Pipeline"
             pageDescription="Manage your property owners pipeline — track incoming leads, properties, and verification process."
-            action={
-                <div className="flex gap-2">
-                    <button className="btn btn-secondary">
-                        <Download size={18} />
-                        Export
-                    </button>
-                    <Can do="seller.create_contact">
-                        <button
-                            onClick={() => router.visit(route("seller.create"))}
-                            className="btn btn-primary"
-                        >
-                            <Plus size={18} />
-                            Add Seller
-                        </button>
-                    </Can>
-                </div>
-            }
+            exportAction
+            createAction={{
+                label: "Add Seller",
+                permission: "seller.create_contact",
+                href: route("seller.create"),
+            }}
+            contentClassName="flex flex-col space-y-4 sm:space-y-6 pt-1 sm:pt-2"
         >
-            <div className="flex flex-col h-full space-y-6 pt-2">
-                <SellerTable data={sellers} />
-            </div>
-        </DashboardLayout>
+            <SellerTable data={sellers} />
+        </ResourceLayout>
     );
 }

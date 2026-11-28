@@ -1,9 +1,7 @@
 "use client";
 
-import DashboardLayout from "@/Layouts/DashboardLayout";
-import { Check, UserCog } from "lucide-react";
-import { useRef, useMemo } from "react";
-import { Link } from "@inertiajs/react";
+import ResourceLayout, { type ResourceAction } from "@/Layouts/ResourceLayout";
+import { useMemo } from "react";
 import CustomerForm, { type FormState } from "./_Partials/CustomerForm";
 import { type PropertyItem } from "@/Components/SelectSearch";
 
@@ -20,28 +18,27 @@ export default function EditCustomer({ customer, properties }: { customer: any, 
         };
     }, [customer]);
 
+    const actions = useMemo<ResourceAction[]>(
+        () => [
+            {
+                kind: "cancel",
+                label: "Cancel",
+                href: `/customer/detail/${customer.id}`,
+            },
+            {
+                kind: "submit",
+                label: "Save Changes",
+                form: "customer-form",
+            },
+        ],
+        [customer.id]
+    );
+
     return (
-        <DashboardLayout
+        <ResourceLayout
             pageTitle="Edit Customer"
             pageDescription="Update customer contact information and profile data."
-            action={
-                <div className="flex gap-2">
-                    <Link
-                        href={`/customer/detail/${customer.id}`}
-                        className="btn btn-secondary"
-                    >
-                        Cancel
-                    </Link>
-                    <button
-                        type="submit"
-                        form="customer-form"
-                        className="btn btn-primary flex items-center gap-2"
-                    >
-                        <Check size={15} strokeWidth={2.5} />
-                        Save Changes
-                    </button>
-                </div>
-            }
+            actions={actions}
         >
             <CustomerForm
                 initialData={initialData}
@@ -51,6 +48,6 @@ export default function EditCustomer({ customer, properties }: { customer: any, 
                 properties={properties}
                 customerProperties={customer.properties}
             />
-        </DashboardLayout>
+        </ResourceLayout>
     );
 }

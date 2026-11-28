@@ -1,9 +1,25 @@
 "use client";
 
-import { useState } from "react";
-import DashboardLayout from "@/Layouts/DashboardLayout";
-import { Check } from "lucide-react";
+import ResourceLayout, { type ResourceAction } from "@/Layouts/ResourceLayout";
 import InventoryForm from "./Partials/InventoryForm";
+
+const EDIT_INVENTORY_ACTIONS: ResourceAction[] = [
+    {
+        kind: "draft",
+        label: "Save as Draft",
+        form: "inventory-form",
+        name: "action_type",
+        value: "draft",
+        formNoValidate: true,
+    },
+    {
+        kind: "submit",
+        label: "Publish",
+        form: "inventory-form",
+        name: "action_type",
+        value: "publish",
+    },
+];
 
 export default function EditInventory({ property, facilitiesMaster }: { property: any, facilitiesMaster: any[] }) {
 
@@ -36,35 +52,12 @@ export default function EditInventory({ property, facilitiesMaster }: { property
     };
 
     return (
-        <DashboardLayout
+        <ResourceLayout
             pageTitle="Edit Property"
             pageDescription="Update the details of your property listing."
-            action={
-                <div className="flex gap-2">
-                    <button
-                        type="submit"
-                        form="inventory-form"
-                        name="action_type"
-                        value="draft"
-                        formNoValidate
-                        className="btn btn-secondary"
-                    >
-                        Save as Draft
-                    </button>
-                    <button
-                        type="submit"
-                        form="inventory-form"
-                        name="action_type"
-                        value="publish"
-                        className="btn btn-primary"
-                    >
-                        <Check className="w-4 h-4 stroke-[2.5]" />
-                        Publish
-                    </button>
-                </div>
-            }
+            actions={EDIT_INVENTORY_ACTIONS}
         >
             <InventoryForm initialData={mappedInitialData} isEdit={true} propertyId={property.id} facilitiesMaster={facilitiesMaster} />
-        </DashboardLayout>
+        </ResourceLayout>
     );
 }

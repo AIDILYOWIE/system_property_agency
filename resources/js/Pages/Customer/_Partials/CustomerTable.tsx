@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { router } from "@inertiajs/react";
-import { Search, SlidersHorizontal, UserPlus } from "lucide-react";
+import { Search } from "lucide-react";
+import ResourceLayout from "@/Layouts/ResourceLayout";
 import { DataTable } from "@/Components/ui/data-table";
 import { CustomerColumns, type CustomerData } from "./CustomerColumn";
 import { Input } from "@/Components/ui/input";
@@ -10,7 +11,6 @@ import {
     DropdownMenuContent,
     DropdownMenuGroup,
     DropdownMenuLabel,
-    DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu";
 import {
     Select,
@@ -87,39 +87,34 @@ export default function CustomerTable({ data }: { data: CustomerData[] }) {
     });
 
     return (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-4 sm:gap-5">
             {/* ── Filter / Search Top Bar ─────────────────────────────────── */}
-            <div className="flex items-center xl:flex-row xl:items-center gap-2 w-full">
-                {/* Search Bar */}
-                <div className="relative w-72 flex-shrink-0">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-                    <Input
-                        type="text"
-                        placeholder="Search customers..."
-                        value={searchInput}
-                        onChange={(e) => setSearchInput(e.target.value)}
-                        className="w-full !bg-white border border-border-base rounded-lg py-3 pl-10 pr-4 text-sm focus:border-border-base transition-colors text-text-primary h-auto"
-                    />
-                </div>
-
-                {/* Filters Dropdown */}
-                <div className="flex items-center gap-3 overflow-y-auto xl:pb-0 scrollbar-hide">
+            <ResourceLayout.Toolbar
+                search={
+                    <>
+                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
+                        <Input
+                            type="text"
+                            placeholder="Search customers..."
+                            value={searchInput}
+                            onChange={(e) => setSearchInput(e.target.value)}
+                            className="w-full !bg-white border border-border-base rounded-lg py-2.5 sm:py-3 pl-10 pr-4 text-sm focus:border-border-base transition-colors text-text-primary h-auto"
+                        />
+                    </>
+                }
+                filters={
                     <DropdownMenu>
-                        <DropdownMenuTrigger className="h-full flex items-center gap-2 px-3 py-3 text-sm font-medium rounded-lg transition-colors ml-auto flex-shrink-0 outline-none border !bg-white border-border-base text-text-secondary hover:bg-canvas">
-                            <SlidersHorizontal size={18} />
-                            {activeCount > 0 && (
-                                <span className="ml-0.5 bg-primary text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center leading-none">
-                                    {activeCount}
-                                </span>
-                            )}
-                        </DropdownMenuTrigger>
+                        <ResourceLayout.FilterTrigger
+                            activeCount={activeCount}
+                            ariaLabel="Filter customers"
+                        />
 
                         <DropdownMenuContent
                             align="end"
-                            className="font-sans grid grid-cols-2 p-2 gap-2"
+                            className="w-[calc(100vw-2rem)] sm:w-80 max-w-sm font-sans grid grid-cols-1 sm:grid-cols-2 p-3 gap-3"
                         >
                             {/* Customer Type */}
-                            <DropdownMenuGroup className="pb-4">
+                            <DropdownMenuGroup className="pb-1">
                                 <DropdownMenuLabel className="text-text-muted uppercase tracking-wider text-[10px] px-0 pb-1.5 pt-0">
                                     Customer Type
                                 </DropdownMenuLabel>
@@ -147,7 +142,7 @@ export default function CustomerTable({ data }: { data: CustomerData[] }) {
                             </DropdownMenuGroup>
 
                             {/* Pipeline Status */}
-                            <DropdownMenuGroup className="pb-4">
+                            <DropdownMenuGroup className="pb-1">
                                 <DropdownMenuLabel className="text-text-muted uppercase tracking-wider text-[10px] px-0 pb-1.5 pt-0">
                                     Pipeline Status
                                 </DropdownMenuLabel>
@@ -181,7 +176,7 @@ export default function CustomerTable({ data }: { data: CustomerData[] }) {
                             </DropdownMenuGroup>
 
                             {/* Source */}
-                            <DropdownMenuGroup className="pb-2 col-span-2">
+                            <DropdownMenuGroup className="pb-1 sm:col-span-2">
                                 <DropdownMenuLabel className="text-text-muted uppercase tracking-wider text-[10px] px-0 pb-1.5 pt-0">
                                     Source
                                 </DropdownMenuLabel>
@@ -210,8 +205,8 @@ export default function CustomerTable({ data }: { data: CustomerData[] }) {
                             </DropdownMenuGroup>
                         </DropdownMenuContent>
                     </DropdownMenu>
-                </div>
-            </div>
+                }
+            />
 
             {/* ── Data Table ──────────────────────────────────────────────── */}
             <DataTable

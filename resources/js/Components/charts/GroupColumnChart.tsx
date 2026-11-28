@@ -46,7 +46,7 @@ const GroupColumnChart = memo(({ data }: GroupColumnChartProps) => {
     const todayIndex = chartData.findIndex(d => d.type === 'today');
 
     return (
-        <div className="bg-white rounded-2xl p-6 border border-border-base col-span-1 md:col-span-2 flex flex-col h-full">
+        <div className="bg-white rounded-2xl p-6 border border-border-base col-span-1 sm:col-span-2 flex flex-col h-full">
             <h3 className="text-base font-semibold text-text-primary mb-6">Performance Transaction</h3>
 
             <div

@@ -43,13 +43,13 @@ const Chart: FC<ChartProps> = memo(({ data, className = '', title }) => {
     };
 
     return (
-        <div className={`bg-white rounded-2xl p-6 border border-border-base col-span-1 md:col-span-2 flex flex-col ${className}`}>
+        <div className={`bg-white rounded-2xl p-6 border border-border-base col-span-1 sm:col-span-2 flex flex-col h-full ${className}`}>
             <h3 className="text-base font-semibold text-text-primary mb-6">{title}</h3>
 
             {/* Chart area — extra top padding to make space for tooltips */}
             <div
                 className="flex-1 flex items-end justify-between px-2 gap-4 relative"
-                style={{ height: CHART_H, marginTop: 32 }}
+                style={{ minHeight: CHART_H, marginTop: 32 }}
             >
                 {/* ── Floating tooltip ── shows on hover; falls back to 'today' bar */}
                 {(() => {

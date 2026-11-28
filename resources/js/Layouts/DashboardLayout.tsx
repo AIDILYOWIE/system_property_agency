@@ -20,6 +20,8 @@ interface DashboardLayoutProps {
     badgeOverrides?: Record<string, number>;
     /** Optional action button */
     action?: ReactNode;
+    /** Hide header action slot below sm breakpoint when actions move to a mobile floating bar */
+    hideActionOnMobile?: boolean;
 }
 
 // ─── Topbar ───────────────────────────────────────────────────────────────────
@@ -107,6 +109,7 @@ const DashboardLayoutInner: FC<DashboardLayoutProps> = ({
     actions,
     badgeOverrides = {},
     action,
+    hideActionOnMobile = false,
 }) => {
     const { flash, auth } = usePage<PageProps>().props as any;
     const showUnverifiedEmailBanner = Boolean(auth?.user && !auth.user.email_verified_at);
@@ -146,7 +149,7 @@ const DashboardLayoutInner: FC<DashboardLayoutProps> = ({
 
                 {/* Page content */}
                 <main
-                    className="flex-1 overflow-y-auto p-5 lg:p-6"
+                    className="flex-1 overflow-y-auto p-4 sm:p-5 lg:p-6"
                     id="main-content"
                     tabIndex={-1}
                 >
@@ -163,8 +166,8 @@ const DashboardLayoutInner: FC<DashboardLayoutProps> = ({
                     )}
 
                     {/* ── Page Header ─────────────────────────────────────── */}
-                    <div className="mb-6 flex justify-between items-center">
-                        <div className='flex flex-col gap-1'>
+                    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex min-w-0 flex-col gap-1">
                             <h1 className="text-2xl font-bold text-text-primary tracking-tight" style={{ letterSpacing: '-0.02em' }}>
                                 {pageTitle}
                             </h1>
@@ -172,7 +175,11 @@ const DashboardLayoutInner: FC<DashboardLayoutProps> = ({
                                 {pageDescription}
                             </p>
                         </div>
-                        {action}
+                        {action && (
+                            <div className={hideActionOnMobile ? 'hidden sm:block flex-shrink-0' : 'flex-shrink-0'}>
+                                {action}
+                            </div>
+                        )}
                     </div>
                     {children}
                 </main>

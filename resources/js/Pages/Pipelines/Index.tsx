@@ -1,5 +1,5 @@
-import DashboardLayout from "@/Layouts/DashboardLayout";
-import { Link, router } from "@inertiajs/react";
+import ResourceLayout, { type ResourceAction } from "@/Layouts/ResourceLayout";
+import { router } from "@inertiajs/react";
 import { UserPlus, Building2, Search } from "lucide-react";
 import { useState, useCallback, useMemo } from "react";
 import { cn } from "@/lib/utils";
@@ -332,33 +332,37 @@ export default function PipelinesIndex({
 }) {
     const isBuyer = activeTab === "buyer";
 
-    const topbarAction = isBuyer ? (
-        <Can do="crm.create_manual">
-            <Link href={route("customer.add")} className="btn btn-primary flex items-center gap-2">
-                <UserPlus size={15} strokeWidth={2.5} />
-                Add Lead
-            </Link>
-        </Can>
-    ) : (
-        <Can do="seller.create_contact">
-            <Link href={route("seller.create")} className="btn btn-primary flex items-center gap-2">
-                <Building2 size={15} strokeWidth={2.5} />
-                Add Seller
-            </Link>
-        </Can>
+    const createAction = useMemo<Omit<ResourceAction, "kind">>(
+        () =>
+            isBuyer
+                ? {
+                      label: "Add Lead",
+                      icon: UserPlus,
+                      strokeWidth: 2.5,
+                      permission: "crm.create_manual",
+                      href: route("customer.add"),
+                  }
+                : {
+                      label: "Add Seller",
+                      icon: Building2,
+                      strokeWidth: 2.5,
+                      permission: "seller.create_contact",
+                      href: route("seller.create"),
+                  },
+        [isBuyer]
     );
 
     return (
-        <DashboardLayout
+        <ResourceLayout
             pageTitle="Pipelines"
             pageDescription="Track and manage all leads and properties through the pipeline."
-            action={topbarAction}
+            createAction={createAction}
         >
             {isBuyer ? (
                 <BuyerBoard leads={buyerLeads} />
             ) : (
                 <PropertyBoard properties={propertyLeads} />
             )}
-        </DashboardLayout>
+        </ResourceLayout>
     );
 }
