@@ -900,7 +900,7 @@ export default function InventoryForm({ initialData, isEdit, propertyId, facilit
                                     </Field>
                                 )}
 
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     {/* Projected ROI */}
                                     <Field>
                                         <FieldLabel optional>Projected ROI</FieldLabel>

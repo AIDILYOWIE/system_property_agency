@@ -49,6 +49,10 @@ export default function EditInventory({ property, facilitiesMaster }: { property
         social_media_1: property.social_media_1,
         social_media_2: property.social_media_2,
         facilities: property.facilities ? Object.values(property.facilities).flat().map((f: any) => f.id) : [],
+        rent_period: (property.rental?.rent_period === "yearly" ? "yearly" : "monthly") as "monthly" | "yearly",
+        min_lease_duration: property.rental?.min_lease_duration != null
+            ? property.rental.min_lease_duration.toString()
+            : "",
     };
 
     return (
