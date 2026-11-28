@@ -1,9 +1,17 @@
-import { useState, useEffect } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { router } from "@inertiajs/react";
-import { Search } from "lucide-react";
+import { Building2, Phone, Search } from "lucide-react";
 import ResourceLayout from "@/Layouts/ResourceLayout";
 import { DataTable } from "@/Components/ui/data-table";
-import { CustomerColumns, type CustomerData } from "./CustomerColumn";
+import {
+    CustomerActionsMenu,
+    CustomerAvatar,
+    CustomerColumns,
+    CustomerTypeBadge,
+    formatCustomerDate,
+    PipelineStatusBadge,
+    type CustomerData,
+} from "./CustomerColumn";
 import { Input } from "@/Components/ui/input";
 import { useAccess } from "@/lib/access";
 import {
@@ -28,6 +36,75 @@ type FilterState = {
     source: string;
 };
 
+// ─── Mobile Card ──────────────────────────────────────────────────────────────
+
+const CustomerMobileCard = memo(function CustomerMobileCard({
+    customer,
+}: {
+    customer: CustomerData;
+}) {
+    const activityDate = formatCustomerDate(
+        customer.last_contacted || customer.created_at
+    );
+
+    return (
+        <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-4">
+            {/* Primary Identity: Avatar + Name + WhatsApp + Status Badges + Mobile Actions */}
+            <div className="flex items-start justify-between gap-3 sm:min-w-0 sm:flex-1 sm:items-center">
+                <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+                    <CustomerAvatar name={customer.name} />
+                    <div className="min-w-0 flex-1">
+
+                        <div className="flex gap-2 items-center">
+                            <p className="font-semibold text-sm text-text-primary line-clamp-1">
+                                {customer.name}
+                            </p>
+
+                            <p className="mt-1 flex items-center gap-1 text-xs text-text-muted font-mono tabular-nums truncate">
+                                <Phone size={12} className="flex-shrink-0" aria-hidden="true" />
+                                <span className="truncate">{customer.phone}</span>
+                            </p>
+                        </div>
+
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <PipelineStatusBadge status={customer.pipeline_status} />
+                            <CustomerTypeBadge type={customer.customer_type} />
+                        </div>
+                    </div>
+                </div>
+
+                {/* Actions on mobile (< sm) stay anchored top-right */}
+                <div className="flex-shrink-0 sm:hidden">
+                    <CustomerActionsMenu customer={customer} />
+                </div>
+            </div>
+
+            {/* Interested Property, Source/Activity & Tablet Actions */}
+            <div className="flex items-center justify-between gap-3 border-t border-border-base/60 pt-3 sm:border-t-0 sm:pt-0 sm:flex-shrink-0 sm:gap-4">
+                <div className="flex flex-1 items-center justify-between gap-2 min-w-0 sm:flex-initial sm:flex-col sm:items-end sm:gap-1">
+                    <p className="flex items-center gap-1 text-xs font-medium text-text-primary min-w-0 max-w-[55%] sm:max-w-[200px]">
+                        <Building2
+                            size={12}
+                            className="text-text-muted flex-shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span className="truncate">
+                            {customer.interested_property || "Belum ada properti"}
+                        </span>
+                    </p>
+                    <p className="text-xs text-text-muted font-medium whitespace-nowrap flex-shrink-0">
+                        <span className="capitalize">{customer.source}</span> · {activityDate}
+                    </p>
+                </div>
+
+                <div className="hidden sm:block flex-shrink-0">
+                    <CustomerActionsMenu customer={customer} />
+                </div>
+            </div>
+        </div>
+    );
+});
+
 // ─── CustomerTable Component ────────────────────────────────────────────────────
 
 export default function CustomerTable({ data }: { data: CustomerData[] }) {
@@ -48,12 +125,21 @@ export default function CustomerTable({ data }: { data: CustomerData[] }) {
     }, [searchInput]);
 
     // ── Filter handlers ────────────────────────────────────────────────────────
-    const setCustomerType = (val: string | null) =>
-        setFilters((prev) => ({ ...prev, customerType: val ?? "All Types" }));
-    const setPipelineStatus = (val: string | null) =>
-        setFilters((prev) => ({ ...prev, pipelineStatus: val ?? "All Statuses" }));
-    const setSource = (val: string | null) =>
-        setFilters((prev) => ({ ...prev, source: val ?? "All Sources" }));
+    const setCustomerType = useCallback(
+        (val: string | null) =>
+            setFilters((prev) => ({ ...prev, customerType: val ?? "All Types" })),
+        []
+    );
+    const setPipelineStatus = useCallback(
+        (val: string | null) =>
+            setFilters((prev) => ({ ...prev, pipelineStatus: val ?? "All Statuses" })),
+        []
+    );
+    const setSource = useCallback(
+        (val: string | null) =>
+            setFilters((prev) => ({ ...prev, source: val ?? "All Sources" })),
+        []
+    );
 
     // ── Active filter count (for badge) ───────────────────────────────────────
     const activeCount = [
@@ -62,29 +148,46 @@ export default function CustomerTable({ data }: { data: CustomerData[] }) {
         filters.source !== "All Sources",
     ].filter(Boolean).length;
 
-    // ── Client-side filtering ─────────────────────────────────────────────────
-    const filteredData = data.filter((c) => {
-        const matchesSearch =
-            !searchQuery ||
-            c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            c.phone.includes(searchQuery) ||
-            (c.email?.toLowerCase().includes(searchQuery.toLowerCase()) ?? false) ||
-            (c.interested_property?.toLowerCase().includes(searchQuery.toLowerCase()) ?? false);
+    // ── Client-side filtering (memoized) ──────────────────────────────────────
+    const filteredData = useMemo(() => {
+        const normalizedQuery = searchQuery.trim().toLowerCase();
 
-        const matchesType =
-            filters.customerType === "All Types" ||
-            c.customer_type === filters.customerType;
+        return data.filter((c) => {
+            const matchesSearch =
+                !normalizedQuery ||
+                c.name.toLowerCase().includes(normalizedQuery) ||
+                c.phone.includes(searchQuery.trim()) ||
+                (c.email?.toLowerCase().includes(normalizedQuery) ?? false) ||
+                (c.interested_property?.toLowerCase().includes(normalizedQuery) ?? false);
 
-        const matchesStatus =
-            filters.pipelineStatus === "All Statuses" ||
-            c.pipeline_status === filters.pipelineStatus;
+            const matchesType =
+                filters.customerType === "All Types" ||
+                c.customer_type === filters.customerType;
 
-        const matchesSource =
-            filters.source === "All Sources" ||
-            c.source === filters.source;
+            const matchesStatus =
+                filters.pipelineStatus === "All Statuses" ||
+                c.pipeline_status === filters.pipelineStatus;
 
-        return matchesSearch && matchesType && matchesStatus && matchesSource;
-    });
+            const matchesSource =
+                filters.source === "All Sources" ||
+                c.source === filters.source;
+
+            return matchesSearch && matchesType && matchesStatus && matchesSource;
+        });
+    }, [data, filters.customerType, filters.pipelineStatus, filters.source, searchQuery]);
+
+    const handleRowClick = useMemo(
+        () =>
+            when("crm.view_detail", (row: CustomerData) =>
+                router.visit(route("customer.detail", { id: row.id }))
+            ),
+        [when]
+    );
+
+    const renderMobileCard = useCallback(
+        (customer: CustomerData) => <CustomerMobileCard customer={customer} />,
+        []
+    );
 
     return (
         <div className="flex flex-col gap-4 sm:gap-5">
@@ -212,9 +315,9 @@ export default function CustomerTable({ data }: { data: CustomerData[] }) {
             <DataTable
                 columns={CustomerColumns}
                 data={filteredData}
-                onRowClick={when("crm.view_detail", (row: CustomerData) =>
-                    router.visit(route("customer.detail", { id: row.id }))
-                )}
+                mobileBreakpoint="lg"
+                renderMobileCard={renderMobileCard}
+                onRowClick={handleRowClick}
             />
         </div>
     );
