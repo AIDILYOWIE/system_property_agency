@@ -4,8 +4,6 @@ import {
     ChevronLeft,
     AlertCircle,
     Users,
-    Edit2,
-    Link as LinkIcon,
     MapPin,
     BedDouble,
     Bath,
@@ -22,10 +20,9 @@ import {
     Lock,
     LayoutGrid,
     Building2,
-    RefreshCw,
 } from "lucide-react";
 import * as icons from "lucide-react";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/format";
 import { X, ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from "lucide-react";
@@ -41,9 +38,9 @@ import {
     DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu";
 import { type DataTableFeatures } from "@/Components/ui/table-data-features";
-import { Switch } from "@/Components/ui/switch";
 import { toast } from "@/Components/ui/toast";
 import { Can } from "@/lib/access";
+import { PropertyHeaderActions } from "./Partials/PropertyHeaderActions";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/Components/ui/breadcrumb";
 import { CustomerColumns, type CustomerData } from "@/Pages/Customer/_Partials/CustomerColumn";
 
@@ -107,36 +104,15 @@ export default function DetailInventory({ property }: DetailInventoryProps) {
     const [currentImageIndex, setCurrentImageIndex] = useState(0);
     const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
 
-    // Fallback safe rendering incase property is undefined during hydration errors
-    if (!property) {
-        return <DashboardLayout pageTitle="Loading..." action={<></>}><div className="p-8">Loading property details...</div></DashboardLayout>;
-    }
+    useEffect(() => {
+        setIsPublic(property?.visibility === 'published');
+    }, [property?.visibility]);
 
-    const propertyImages = property.images;
-    console.log(propertyImages)
+    const propertyImages = property?.images ?? [];
 
-    const openGallery = (index: number) => {
-        setCurrentImageIndex(index);
-        setGalleryOpen(true);
-        document.body.style.overflow = 'hidden';
-    };
+    const handlePublicToggle = useCallback((checked: boolean) => {
+        if (!property) return;
 
-    const closeGallery = () => {
-        setGalleryOpen(false);
-        document.body.style.overflow = 'auto';
-    };
-
-    const nextImage = (e?: React.MouseEvent) => {
-        if (e) e.stopPropagation();
-        setCurrentImageIndex((prev) => (prev + 1) % propertyImages.length);
-    };
-
-    const prevImage = (e?: React.MouseEvent) => {
-        if (e) e.stopPropagation();
-        setCurrentImageIndex((prev) => (prev - 1 + propertyImages.length) % propertyImages.length);
-    };
-
-    const handlePublicToggle = (checked: boolean) => {
         if (checked) {
             const missingRequirements: string[] = [];
 
@@ -163,29 +139,74 @@ export default function DetailInventory({ property }: DetailInventoryProps) {
         }, {
             preserveScroll: true,
         });
-    };
+    }, [property, propertyImages.length]);
 
-    const handleRelist = () => {
+    const handleEdit = useCallback(() => {
+        if (!property) return;
+        router.visit(route('inventory.edit', property.id));
+    }, [property?.id]);
+
+    const handleRelist = useCallback(() => {
+        if (!property) return;
         router.patch(`/inventory/${property.id}/relist`, {}, {
             preserveScroll: true,
         });
-    };
+    }, [property?.id]);
 
-    const copySecretLink = () => {
+    const copySecretLink = useCallback((): Promise<boolean> => {
+        if (!property) return Promise.resolve(false);
         const url = `${window.location.origin}/dossier/${property.dossier.token}`;
-        navigator.clipboard.writeText(url).then(() => {
+
+        if (!navigator.clipboard) {
+            toast.add({
+                title: "Gagal menyalin link!",
+                description: "Clipboard tidak tersedia di browser ini.",
+                type: 'error'
+            });
+            return Promise.resolve(false);
+        }
+
+        return navigator.clipboard.writeText(url).then(() => {
             toast.add({
                 title: "Link Tersalin!",
                 description: "Secret link untuk property ini berhasil disalin",
                 type: 'success'
             });
+            return true;
         }).catch((err) => {
             toast.add({
                 title: "Gagal menyalin link!",
                 description: err.toString(),
                 type: 'error'
             });
+            return false;
         });
+    }, [property?.dossier?.token]);
+
+    // Fallback safe rendering incase property is undefined during hydration errors
+    if (!property) {
+        return <DashboardLayout pageTitle="Loading..." action={<></>}><div className="p-8">Loading property details...</div></DashboardLayout>;
+    }
+
+    const openGallery = (index: number) => {
+        setCurrentImageIndex(index);
+        setGalleryOpen(true);
+        document.body.style.overflow = 'hidden';
+    };
+
+    const closeGallery = () => {
+        setGalleryOpen(false);
+        document.body.style.overflow = 'auto';
+    };
+
+    const nextImage = (e?: React.MouseEvent) => {
+        if (e) e.stopPropagation();
+        setCurrentImageIndex((prev) => (prev + 1) % propertyImages.length);
+    };
+
+    const prevImage = (e?: React.MouseEvent) => {
+        if (e) e.stopPropagation();
+        setCurrentImageIndex((prev) => (prev - 1 + propertyImages.length) % propertyImages.length);
     };
 
     useEffect(() => {
@@ -210,46 +231,15 @@ export default function DetailInventory({ property }: DetailInventoryProps) {
                 pageTitle={property.title}
                 pageDescription={property.full_address ?? `${property.full_address} • ${property.added_date_human}`}
                 action={
-                    <div className="flex gap-2 items-center">
-                        <Can do="inventory.toggle_visibility">
-                            <div className="flex gap-2 items-center w-[100px]">
-                                <Switch
-                                    id="isPublic"
-                                    checked={isPublic}
-                                    onCheckedChange={handlePublicToggle}
-                                />
-                                <label htmlFor="isPublic" className="text-sm font-semibold text-text-primary cursor-pointer">Public</label>
-                            </div>
-                        </Can>
-                        <Can do="inventory.edit">
-                            <button
-                                type="button"
-                                onClick={() => router.visit(route('inventory.edit', property.id))}
-                                className="btn btn-secondary"
-                            >
-                                <Edit2 className="w-4 h-4 stroke-[2.5]" />
-                                Edit
-                            </button>
-                        </Can>
-                        {property.status === 'rented' && property.listing_type_raw === 'rent' && (
-                            <Can do="inventory.relist">
-                                <button
-                                    type="button"
-                                    onClick={handleRelist}
-                                    className="btn btn-primary !bg-amber-600 hover:!bg-amber-700 !border-amber-600"
-                                >
-                                    <RefreshCw className="w-4 h-4 stroke-[2.5]" />
-                                    Re-list
-                                </button>
-                            </Can>
-                        )}
-                        <Can do="inventory.generate_dossier">
-                            <button type="button" onClick={copySecretLink} className="btn btn-primary">
-                                <LinkIcon className="w-4 h-4 stroke-[2.5]" />
-                                Secret Link
-                            </button>
-                        </Can>
-                    </div>
+                    <PropertyHeaderActions
+                        isPublic={isPublic}
+                        propertyStatus={property.status}
+                        listingTypeRaw={property.listing_type_raw}
+                        onToggleVisibility={handlePublicToggle}
+                        onEdit={handleEdit}
+                        onRelist={handleRelist}
+                        onCopySecretLink={copySecretLink}
+                    />
                 }
             >
                 <div>
