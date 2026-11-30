@@ -1,5 +1,6 @@
+import { memo, useState } from "react";
 import { cn } from "@/lib/utils";
-import { MapPin, Building2 } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { type PipelineStatus } from "@/Pages/Customer/_Partials/CustomerColumn";
 
 // ─── Types (exported for reuse by parent pages) ─────────────────────────────────
@@ -70,29 +71,51 @@ interface PropertyInterestCardProps {
 
 // ─── Component ──────────────────────────────────────────────────────────────────
 
-export default function PropertyInterestCard({ property, action }: PropertyInterestCardProps) {
-    const isSoldOrRented = property.status !== "available" && property.status !== "draft" && property.status !== undefined;
-    const pipelineConfig = PIPELINE_CONFIG[property.pipelineStatus] || { label: property.pipelineStatus, color: "bg-gray-50 text-gray-500 border-gray-200" };
+const PropertyInterestCard = memo(function PropertyInterestCard({
+    property,
+    action,
+}: PropertyInterestCardProps) {
+    const [failedSrc, setFailedSrc] = useState<string | null>(null);
+
+    const isSoldOrRented =
+        property.status !== "available" &&
+        property.status !== "draft" &&
+        property.status !== undefined;
+
+    const pipelineConfig = PIPELINE_CONFIG[property.pipelineStatus] || {
+        label: property.pipelineStatus,
+        color: "bg-gray-50 text-gray-500 border-gray-200",
+    };
+
+    const hasThumbnail =
+        Boolean(property?.thumbnail) &&
+        !property.thumbnail.includes("placeholder-property") &&
+        failedSrc !== property.thumbnail;
 
     return (
         <div
             className={cn(
-                "flex items-start gap-4 px-6 py-4",
+                "grid grid-cols-[80px_minmax(0,1fr)] gap-3 p-4 sm:grid-cols-[112px_minmax(0,1fr)] sm:gap-x-4 sm:gap-y-1 sm:px-6 sm:py-4 items-start",
                 isSoldOrRented && "opacity-65"
             )}
         >
             {/* Thumbnail */}
-            <div className="w-24 h-16 sm:w-28 sm:h-20 rounded-xl overflow-hidden flex-shrink-0 border border-border-base relative">
-                {property?.thumbnail && !property.thumbnail.includes("placeholder-property") ? (
+            <div className="col-start-1 row-start-1 sm:row-span-2 w-20 h-16 sm:w-28 sm:h-20 rounded-xl overflow-hidden flex-shrink-0 border border-border-base relative bg-canvas">
+                {hasThumbnail ? (
                     <img
                         src={property.thumbnail}
                         alt={property.title}
-                        className={cn("w-full h-full object-cover", isSoldOrRented && "grayscale")}
-                        onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement?.classList.add('flex', 'items-center', 'justify-center', 'bg-slate-50', 'text-slate-300') }}
+                        className={cn(
+                            "w-full h-full object-cover",
+                            isSoldOrRented && "grayscale"
+                        )}
+                        onError={() => setFailedSrc(property.thumbnail)}
                     />
                 ) : (
                     <div className="w-full h-full flex flex-col justify-center items-center bg-gray-50/80 text-border-base transition-colors group-hover:bg-gray-100">
-                        <span className="text-[13px] font-bold tracking-widest text-gray-400">NO IMAGE</span>
+                        <span className="text-[11px] sm:text-[13px] font-bold tracking-widest text-gray-400">
+                            NO IMAGE
+                        </span>
                     </div>
                 )}
 
@@ -105,44 +128,57 @@ export default function PropertyInterestCard({ property, action }: PropertyInter
                 )}
             </div>
 
-            {/* Info */}
-            <div className="flex-1 min-w-0">
-                <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex flex-col gap-1">
-                        <p
-                            className={cn(
-                                "text-[14px] font-bold line-clamp-1",
-                                isSoldOrRented ? "text-text-muted" : "text-text-primary"
-                            )}
-                        >
-                            {property.title}
-                        </p>
-                        <p className="text-[12px] text-text-muted flex items-center gap-1.5">
-                            <MapPin size={12} className="flex-shrink-0" />
-                            {property.full_address}
-                        </p>
-                    </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                        <span
-                            className={cn(
-                                "flex-shrink-0 inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border whitespace-nowrap",
-                                pipelineConfig.color
-                            )}
-                        >
-                            {pipelineConfig.label}
-                        </span>
-                    </div>
+            {/* Header: Title + Pipeline Badge & Optional Action */}
+            <div className="col-start-2 row-start-1 min-w-0 flex flex-col justify-center gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                <div className="flex items-center justify-between gap-2 sm:order-last sm:flex-shrink-0">
+                    <span
+                        className={cn(
+                            "flex-shrink-0 inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border whitespace-nowrap",
+                            pipelineConfig.color
+                        )}
+                    >
+                        {pipelineConfig.label}
+                    </span>
+                    {action}
                 </div>
-                <div className="flex items-center gap-2 mt-1">
-                    <p className="text-[14px] font-extrabold text-text-primary">
+                <p
+                    className={cn(
+                        "min-w-0 sm:flex-1 text-[14px] font-bold leading-snug line-clamp-2 sm:line-clamp-1",
+                        isSoldOrRented ? "text-text-muted" : "text-text-primary"
+                    )}
+                >
+                    {property.title}
+                </p>
+            </div>
+
+            {/* Meta: Address & Price */}
+            <div className="col-span-2 sm:col-span-1 sm:col-start-2 sm:row-start-2 min-w-0 flex flex-col gap-2 sm:gap-1">
+                <p className="text-[12px] text-text-muted flex items-start gap-1.5 leading-4">
+                    <span
+                        className="inline-flex h-4 items-center flex-shrink-0"
+                        aria-hidden="true"
+                    >
+                        <MapPin size={12} />
+                    </span>
+                    <span>{property.full_address}</span>
+                </p>
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-border-base/60 sm:border-t-0 sm:pt-0 sm:justify-start">
+                    <p className="text-[14px] font-bold ">
                         {formatPrice(property.price, property.currency)}
                     </p>
-                    <span className="text-border-base font-bold">·</span>
-                    <span className="text-[11px] text-text-muted font-semibold uppercase tracking-wide">
+                    <span
+                        className="hidden sm:inline text-border-base font-bold"
+                        aria-hidden="true"
+                    >
+                        ·
+                    </span>
+                    <span className="text-[11px] text-text-muted font-semibold uppercase tracking-wide whitespace-nowrap">
                         {property.listingType}
                     </span>
                 </div>
             </div>
         </div>
     );
-}
+});
+
+export default PropertyInterestCard;

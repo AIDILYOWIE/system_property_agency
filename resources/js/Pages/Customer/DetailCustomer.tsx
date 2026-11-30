@@ -293,7 +293,7 @@ const CustomerPropertiesCard = memo(function CustomerPropertiesCard({
                     <button
                         type="button"
                         onClick={onOpenPicker}
-                        className="text-xs font-semibold text-white px-3 py-1.5 rounded-md bg-black hover:bg-black/90 transition-colors flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                        className="btn btn-primary !bg-black"
                     >
                         <Plus size={12} className="stroke-[3]" /> Add
                     </button>
