@@ -27,7 +27,7 @@ interface PropertyCardProps {
         listingType?: "sale" | "rent";
         estimatedPrice?: number | null;
         currency?: string;
-        locationArea?: string;
+        address?: string;
         sellerName?: string;
         sellerPhone?: string;
         sellerId?: string;
@@ -89,12 +89,12 @@ export function PropertyCard({
                     <p className="text-[13px] font-semibold text-text-primary line-clamp-2 leading-tight">
                         {lead.propertyTitle ?? lead.name}
                     </p>
-                    {/* {lead.locationArea && lead.locationArea !== "-" && (
+                    {lead.address && lead.address !== "-" && (
                         <div className="flex items-center gap-1 text-text-muted">
-                            <MapPin size={10} className="flex-shrink-0" />
-                            <p className="text-[10px] line-clamp-1">{lead.locationArea}</p>
+                            <MapPin size={10} className="flex-shrink-0" aria-hidden="true" />
+                            <p className="text-[10px] line-clamp-1">{lead.address}</p>
                         </div>
-                    )} */}
+                    )}
                     <p className="text-[12px] font-bold text-text-primary mt-0.5">
                         {priceDisplay}
                     </p>
@@ -188,89 +188,114 @@ export function PropertyCard({
     // ── List / full variant ──────────────────────────────────────────────────
     return (
         <>
-            {/* Category icon */}
-            <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center flex-shrink-0 font-bold text-[10px] border border-primary/20 uppercase">
-                {categoryLabel.slice(0, 3)}
-            </div>
-
-            <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                    <p className="text-[13px] font-semibold text-text-primary line-clamp-1">
-                        {lead.propertyTitle ?? lead.name}
-                    </p>
-                    <span className="text-[9px] font-bold uppercase tracking-wider bg-canvas px-1.5 py-0.5 rounded border border-border-base text-text-muted">
-                        {listingBadge}
-                    </span>
+            {/* Property Identity & Seller Info */}
+            <div className="flex items-start gap-3 min-w-0 flex-1 sm:items-center">
+                <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center flex-shrink-0 font-bold text-[10px] border border-primary/20 uppercase select-none">
+                    {categoryLabel.slice(0, 3)}
                 </div>
-                {/* <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                    {lead.locationArea && lead.locationArea !== "-" && (
-                        <p className="text-[11px] text-text-muted line-clamp-1 flex items-center gap-0.5">
-                            <MapPin size={9} />
-                            {lead.locationArea}
-                        </p>
-                    )}
-                    <span className="text-text-muted/40">·</span>
-                    <p className="text-[11px] font-bold text-text-primary flex-shrink-0">
-                        {priceDisplay}
-                    </p>
-                </div> */}
-            </div>
 
-            {/* Seller */}
-            {lead.sellerId ? (
-                <Link
-                    href={route("seller.show", lead.sellerId)}
-                    className={cn(
-                        "hidden sm:flex items-center gap-1.5 text-[11px] text-text-muted hover:text-primary transition-colors flex-shrink-0"
-                    )}
-                >
-                    <div className="w-5 h-5 rounded-full bg-slate-100 border border-border-base flex items-center justify-center">
-                        <span className="text-[8px] font-bold text-slate-500">
-                            {(lead.sellerName ?? "?")[0]?.toUpperCase()}
+                <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-sm font-semibold text-text-primary line-clamp-1">
+                            {lead.propertyTitle ?? lead.name}
+                        </p>
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-canvas text-text-muted border border-border-base">
+                            {listingBadge}
                         </span>
                     </div>
-                    <span className="line-clamp-1 max-w-[100px]">{lead.sellerName}</span>
-                </Link>
-            ) : null}
 
-            <div className="hidden md:flex items-center gap-1 text-text-muted/60 flex-shrink-0">
-                <Calendar size={10} />
-                <span className="text-[10px]">
-                    {lead.createdAt ? timeAgo(lead.createdAt) : "-"}
-                </span>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <p className="text-xs font-bold text-text-primary kpi-number tabular-nums flex-shrink-0">
+                            {priceDisplay}
+                        </p>
+                        {lead.address && lead.address !== "-" && (
+                            <>
+                                <span className="text-border-base font-bold" aria-hidden="true">
+                                    ·
+                                </span>
+                                <p className="text-xs text-text-muted truncate flex items-center gap-1 min-w-0">
+                                    <MapPin size={11} className="flex-shrink-0" aria-hidden="true" />
+                                    <span className="truncate">{lead.address}</span>
+                                </p>
+                            </>
+                        )}
+                    </div>
+
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-text-muted">
+                        <Can
+                            do="seller.view_detail"
+                            fallback={
+                                <span className="font-medium truncate max-w-[180px]">
+                                    {lead.sellerName ?? "-"}
+                                </span>
+                            }
+                        >
+                            {lead.sellerId ? (
+                                <Link
+                                    href={route("seller.show", lead.sellerId)}
+                                    className="font-medium text-text-muted hover:text-primary transition-colors truncate max-w-[180px]"
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    {lead.sellerName ?? "-"}
+                                </Link>
+                            ) : (
+                                <span className="font-medium truncate max-w-[180px]">
+                                    {lead.sellerName ?? "-"}
+                                </span>
+                            )}
+                        </Can>
+                        <span className="text-border-base font-bold" aria-hidden="true">
+                            ·
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                            <Calendar size={11} className="flex-shrink-0" aria-hidden="true" />
+                            {lead.createdAt ? timeAgo(lead.createdAt) : "-"}
+                        </span>
+                    </div>
+                </div>
             </div>
 
-            <div className="flex items-center gap-2 flex-shrink-0">
-                {onStatusChange && (
-                    <PipelineStatusDropdown
-                        leadId={lead.id}
-                        currentStatus={lead.status}
-                        onChange={onStatusChange}
-                        disabled={isLocked}
-                        stageOrder={stageOrder}
-                        stageConfigs={stageConfigs}
-                    />
-                )}
-                {lead.sellerId && (
-                    <Can do="seller.view_detail">
-                        <Link
-                            href={route("seller.show", lead.sellerId)}
-                            className="w-8 h-8 rounded-lg border border-border-base flex items-center justify-center text-text-muted hover:text-primary hover:border-primary/30 transition-colors"
+            {/* Status Dropdown & Quick Actions */}
+            <div className="flex items-center justify-between gap-3 border-t border-border-base/60 pt-3 sm:border-t-0 sm:pt-0 sm:justify-end flex-shrink-0">
+                <div className="min-w-0">
+                    {onStatusChange && (
+                        <PipelineStatusDropdown
+                            leadId={lead.id}
+                            currentStatus={lead.status}
+                            onChange={onStatusChange}
+                            disabled={isLocked}
+                            stageOrder={stageOrder}
+                            stageConfigs={stageConfigs}
+                        />
+                    )}
+                </div>
+
+                <div className="flex items-center gap-2 flex-shrink-0">
+                    {lead.sellerId && (
+                        <Can do="seller.view_detail">
+                            <Link
+                                href={route("seller.show", lead.sellerId)}
+                                aria-label={`View seller ${lead.sellerName ?? ""}`}
+                                title="View seller"
+                                className="w-8 h-8 rounded-lg border border-border-base flex items-center justify-center text-text-muted hover:text-primary hover:border-primary/30 transition-colors"
+                            >
+                                <Eye size={14} />
+                            </Link>
+                        </Can>
+                    )}
+                    <Can do="seller.one_click_wa">
+                        <a
+                            href={waUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`WhatsApp ${lead.sellerName ?? "seller"}`}
+                            title="WhatsApp"
+                            className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors"
                         >
-                            <Eye size={13} />
-                        </Link>
+                            <MessageCircle size={14} />
+                        </a>
                     </Can>
-                )}
-                <Can do="seller.one_click_wa">
-                    <a
-                        href={waUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors"
-                    >
-                        <MessageCircle size={13} />
-                    </a>
-                </Can>
+                </div>
             </div>
         </>
     );

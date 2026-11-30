@@ -41,11 +41,12 @@ function PipelineTabControl({ activeTab }: { activeTab: "buyer" | "property" }) 
 
     return (
         <Can all={["crm.view_all", "seller.view_all"]}>
-            <div className="flex items-center p-1 bg-canvas border border-border-base rounded-lg w-fit flex-shrink-0 shadow-sm">
+            <div className="flex items-center p-1 bg-canvas border border-border-base rounded-lg w-full sm:w-fit flex-shrink-0 shadow-sm">
                 <button
+                    type="button"
                     onClick={() => handleSwitch("buyer")}
                     className={cn(
-                        "px-4 py-2 rounded-md text-[13px] font-semibold transition-all duration-200",
+                        "flex-1 sm:flex-initial px-4 py-2 rounded-md text-[13px] font-semibold transition-all duration-200 text-center cursor-pointer",
                         activeTab === "buyer"
                             ? "bg-white text-text-primary shadow-sm border border-border-base"
                             : "text-text-muted hover:text-text-primary"
@@ -54,9 +55,10 @@ function PipelineTabControl({ activeTab }: { activeTab: "buyer" | "property" }) 
                     Customer
                 </button>
                 <button
+                    type="button"
                     onClick={() => handleSwitch("property")}
                     className={cn(
-                        "px-4 py-2 rounded-md text-[13px] font-semibold transition-all duration-200",
+                        "flex-1 sm:flex-initial px-4 py-2 rounded-md text-[13px] font-semibold transition-all duration-200 text-center cursor-pointer",
                         activeTab === "property"
                             ? "bg-white text-text-primary shadow-sm border border-border-base"
                             : "text-text-muted hover:text-text-primary"
@@ -120,9 +122,9 @@ function BuyerBoard({ leads }: { leads: any[] }) {
                     </div>
 
                     {/* Left side: Search & Tab Control */}
-                    <div className="flex items-center gap-3 w-full lg:w-full lg:justify-between overflow-x-auto pb-1 lg:pb-0 hide-scrollbar">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
                         <div className="relative w-full sm:w-[350px] flex-shrink-0">
-                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
                             <Input
                                 type="text"
                                 placeholder="Search customers, properties, price..."
@@ -245,9 +247,9 @@ function PropertyBoard({ properties }: { properties: any[] }) {
                     </div>
 
                     {/* Left side: Search & Tab Control */}
-                    <div className="flex items-center gap-3 w-full lg:w-full overflow-x-auto justify-between pb-1 lg:pb-0 hide-scrollbar">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
                         <div className="relative w-full sm:w-[350px] flex-shrink-0">
-                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
                             <Input
                                 type="text"
                                 placeholder="Search properties, sellers, location..."
@@ -336,19 +338,19 @@ export default function PipelinesIndex({
         () =>
             isBuyer
                 ? {
-                      label: "Add Lead",
-                      icon: UserPlus,
-                      strokeWidth: 2.5,
-                      permission: "crm.create_manual",
-                      href: route("customer.add"),
-                  }
+                    label: "Add Lead",
+                    icon: UserPlus,
+                    strokeWidth: 2.5,
+                    permission: "crm.create_manual",
+                    href: route("customer.add"),
+                }
                 : {
-                      label: "Add Seller",
-                      icon: Building2,
-                      strokeWidth: 2.5,
-                      permission: "seller.create_contact",
-                      href: route("seller.create"),
-                  },
+                    label: "Add Seller",
+                    icon: Building2,
+                    strokeWidth: 2.5,
+                    permission: "seller.create_contact",
+                    href: route("seller.create"),
+                },
         [isBuyer]
     );
 

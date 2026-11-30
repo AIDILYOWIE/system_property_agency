@@ -47,12 +47,13 @@ export function usePipeline(
                 (l.propertyName && l.propertyName.toLowerCase().includes(q)) ||
                 (l.propertyLocation &&
                     l.propertyLocation.toLowerCase().includes(q)) ||
+                (l.fullAddress && l.fullAddress.toLowerCase().includes(q)) ||
                 (l.propertyPrice && l.propertyPrice.toString().includes(q)) ||
                 // Property pipeline — property & seller fields
                 (l.propertyTitle &&
                     l.propertyTitle.toLowerCase().includes(q)) ||
                 (l.sellerName && l.sellerName.toLowerCase().includes(q)) ||
-                (l.locationArea && l.locationArea.toLowerCase().includes(q)) ||
+                (l.address && l.address.toLowerCase().includes(q)) ||
                 (l.estimatedPrice && l.estimatedPrice.toString().includes(q))
             );
         });
