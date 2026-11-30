@@ -22,7 +22,15 @@ class SellerController extends Controller
 
     public function index()
     {
-        $sellers = Seller::latest()->get();
+        $sellers = Seller::withCount([
+            'properties',
+            'properties as active_properties_count' => function ($query) {
+                $query->where(function ($subQuery) {
+                    $subQuery->whereNull('seller_pipeline_status')
+                        ->orWhereNotIn('seller_pipeline_status', ['listed', 'rejected']);
+                });
+            },
+        ])->latest()->get();
 
         return Inertia::render('Seller/Seller', [
             'sellers' => $sellers
