@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\PasswordPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -41,20 +42,9 @@ class AccountActivationController extends Controller
 
         $validated = $request->validate(
             [
-                'password' => [
-                    'required',
-                    'string',
-                    'min:8',
-                    'regex:/^(?=.*[a-zA-Z])(?=.*\d).+$/',
-                    'confirmed',
-                ],
+                'password' => PasswordPolicy::rules(),
             ],
-            [
-                'password.required'  => 'Password wajib diisi.',
-                'password.min'       => 'Password wajib minimal 8 karakter.',
-                'password.regex'     => 'Password wajib mengandung kombinasi huruf dan angka.',
-                'password.confirmed' => 'Konfirmasi password tidak cocok.',
-            ]
+            PasswordPolicy::messages(),
         );
 
         $user->forceFill([
@@ -64,6 +54,7 @@ class AccountActivationController extends Controller
             'activation_token_hash' => null,
             'must_change_password'  => false,
             'last_login_at'         => now(),
+            'last_login_ip'         => substr((string) $request->ip(), 0, 45),
         ])->save();
 
         Auth::guard('web')->login($user);
@@ -159,20 +150,9 @@ class AccountActivationController extends Controller
 
         $validated = $request->validate(
             [
-                'password' => [
-                    'required',
-                    'string',
-                    'min:8',
-                    'regex:/^(?=.*[a-zA-Z])(?=.*\d).+$/',
-                    'confirmed',
-                ],
+                'password' => PasswordPolicy::rules(),
             ],
-            [
-                'password.required'  => 'Password baru wajib diisi.',
-                'password.min'       => 'Password wajib minimal 8 karakter.',
-                'password.regex'     => 'Password wajib mengandung kombinasi huruf dan angka.',
-                'password.confirmed' => 'Konfirmasi password tidak cocok.',
-            ]
+            PasswordPolicy::messages('password', 'Password baru wajib diisi.'),
         );
 
         if (Hash::check($validated['password'], $user->password)) {

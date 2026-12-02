@@ -77,7 +77,23 @@ class LoginRequest extends FormRequest
             ]);
         }
 
-        Auth::login($user, $this->boolean('remember'));
+        $remember = $this->boolean('remember');
+
+        if ($remember) {
+            $guard = Auth::guard('web');
+            if (method_exists($guard, 'setRememberDuration')) {
+                // US 6.1 Rule 8: Keep "Ingat Saya" sessions active for 30 days
+                $guard->setRememberDuration(60 * 24 * 30);
+            }
+        }
+
+        Auth::login($user, $remember);
+
+        // US 6.1 Rule 9 & US 5.2: Record login timestamp and client IP
+        $user->forceFill([
+            'last_login_at' => now(),
+            'last_login_ip' => substr((string) $this->ip(), 0, 45),
+        ])->save();
 
         RateLimiter::clear($this->throttleKey());
     }

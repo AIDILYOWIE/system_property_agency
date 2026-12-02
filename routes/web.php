@@ -91,6 +91,8 @@ Route::middleware(['auth', EnsureUserIsActive::class, EnsurePermission::class])-
     Route::get('/new-lead', [NewLeadController::class, 'index'])->name('new-lead');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::post('/profile/logout-other-devices', [ProfileController::class, 'logoutOtherDevices'])
+        ->name('profile.logout-other-devices');
 });
 
 // ── Dossier (Public — no auth) ─────────────────────────────────────────

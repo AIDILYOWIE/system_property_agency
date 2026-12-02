@@ -5,7 +5,7 @@ import { toast } from "@/Components/ui/toast";
 import { DataTable } from "@/Components/ui/data-table";
 import {
     AppUser,
-    formatUserDate,
+    formatUserDateTime,
     getColumns,
     UserActionsMenu,
     UserRoleBadge,
@@ -18,7 +18,7 @@ import type { Role } from "../Roles/RoleFormModal";
 
 const UserMobileCard = memo(function UserMobileCard({ user }: { user: AppUser }) {
     const isVerified = Boolean(user.email_verified_at);
-    const lastLogin = formatUserDate(user.last_login_at);
+    const lastLogin = formatUserDateTime(user.last_login_at);
 
     return (
         <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-4">
@@ -60,13 +60,18 @@ const UserMobileCard = memo(function UserMobileCard({ user }: { user: AppUser })
 
             {/* Phone, Last Login & Tablet Actions */}
             <div className="flex items-center justify-between gap-3 border-t border-border-base/60 pt-3 sm:border-t-0 sm:pt-0 sm:flex-shrink-0 sm:gap-4">
-                <div className="flex flex-1 items-center justify-between gap-2 min-w-0 sm:flex-initial sm:flex-col sm:items-end sm:gap-1">
+                <div className="flex flex-1 items-center justify-between gap-2 min-w-0 sm:flex-initial sm:flex-col sm:items-end sm:gap-0.5 font-mono tabular-nums">
                     <p className="text-xs text-text-muted font-medium whitespace-nowrap flex-shrink-0">
                         Login:
                         <span className="text-text-primary ml-1">
                             {lastLogin}
                         </span>
                     </p>
+                    {user.last_login_ip ? (
+                        <p className="text-[11px] text-text-muted whitespace-nowrap">
+                            IP: {user.last_login_ip}
+                        </p>
+                    ) : null}
                 </div>
 
                 <div className="hidden sm:block flex-shrink-0">

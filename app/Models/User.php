@@ -25,6 +25,7 @@ class User extends Authenticatable
         'status',
         'permission_overrides',
         'last_login_at',
+        'last_login_ip',
         'activation_token_hash',
         'must_change_password',
         'pending_email',

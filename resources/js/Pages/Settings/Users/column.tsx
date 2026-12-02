@@ -24,6 +24,7 @@ export interface AppUser {
     role: { id: number; name: string; is_system: boolean } | null;
     permission_overrides: Record<string, boolean> | null;
     last_login_at: string | null;
+    last_login_ip?: string | null;
     created_at: string;
 }
 
@@ -53,6 +54,19 @@ export function formatUserDate(iso: string | null): string {
         day: "2-digit",
         month: "short",
         year: "numeric",
+    });
+}
+
+export function formatUserDateTime(iso: string | null): string {
+    if (!iso) return "Belum login";
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return "Belum login";
+    return date.toLocaleString("id-ID", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
     });
 }
 
@@ -269,9 +283,16 @@ const LastLoginCell = ({ row }: { row: any }) => {
     const user: AppUser = row.original;
     return (
         <div className="px-6 py-4">
-            <span className="text-[13px] text-gray-500 font-mono tabular-nums">
-                {formatUserDate(user.last_login_at)}
-            </span>
+            <div className="flex flex-col gap-0.5 font-mono tabular-nums">
+                <span className="text-[13px] text-text-primary whitespace-nowrap">
+                    {formatUserDateTime(user.last_login_at)}
+                </span>
+                {user.last_login_ip ? (
+                    <span className="text-[11px] text-text-muted">
+                        IP: {user.last_login_ip}
+                    </span>
+                ) : null}
+            </div>
         </div>
     );
 };

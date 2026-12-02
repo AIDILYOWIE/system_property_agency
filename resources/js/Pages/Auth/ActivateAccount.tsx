@@ -2,8 +2,9 @@ import { useState, useCallback, type FormEventHandler } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, Lock, Mail, User as UserIcon } from 'lucide-react';
 import GuestLayout from '@/Layouts/GuestLayout';
+import PasswordStrengthIndicator from '@/Components/PasswordStrengthIndicator';
 import { Button } from '@/Components/ui/button';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/Components/ui/field';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/Components/ui/field';
 import {
     InputGroup,
     InputGroupAddon,
@@ -144,15 +145,12 @@ export default function ActivateAccount({
                                 </InputGroupButton>
                             </InputGroupAddon>
                         </InputGroup>
+                        <PasswordStrengthIndicator password={data.password} />
                         {errors.password ? (
                             <FieldError className="text-xs font-medium text-danger">
                                 {errors.password}
                             </FieldError>
-                        ) : (
-                            <FieldDescription className="text-xs text-text-muted">
-                                Gunakan minimal 8 karakter dengan kombinasi huruf dan angka.
-                            </FieldDescription>
-                        )}
+                        ) : null}
                     </Field>
 
                     {/* Confirm Password */}

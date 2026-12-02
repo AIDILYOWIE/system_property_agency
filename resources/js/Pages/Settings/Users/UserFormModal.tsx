@@ -45,6 +45,8 @@ import {
     SelectValue,
 } from '@/Components/ui/select';
 import PermissionMatrix, { Permissions, buildEmptyPermissions } from '../Roles/PermissionMatrix';
+import PasswordStrengthIndicator from '@/Components/PasswordStrengthIndicator';
+import { meetsPasswordPolicy } from '@/lib/password';
 import type { AppUser } from './column';
 import type { Role } from '../Roles/RoleFormModal';
 
@@ -58,8 +60,6 @@ interface Props {
     roles: Role[];
     onClose: () => void;
 }
-
-const PASSWORD_COMPLEXITY_REGEX = /^(?=.*[a-zA-Z])(?=.*\d).{8,}$/;
 
 const CREDENTIAL_OPTIONS: {
     mode: CredentialMode;
@@ -159,7 +159,7 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
         }
 
         if (!isEdit && credentialMode === 'temporary_password') {
-            if (!PASSWORD_COMPLEXITY_REGEX.test(password)) {
+            if (!meetsPasswordPolicy(password)) {
                 toast.add({
                     title: 'Error',
                     description: 'Password sementara wajib minimal 8 karakter huruf dan angka.',
@@ -169,7 +169,7 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
             }
         }
 
-        if (isEdit && password && !PASSWORD_COMPLEXITY_REGEX.test(password)) {
+        if (isEdit && password && !meetsPasswordPolicy(password)) {
             toast.add({
                 title: 'Error',
                 description: 'Password baru wajib minimal 8 karakter huruf dan angka.',
@@ -442,11 +442,14 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
                                         </InputGroupButton>
                                     </InputGroupAddon>
                                 </InputGroup>
-                                <FieldDescription className="text-xs text-text-muted">
-                                    {isEdit
-                                        ? 'Kosongkan jika tidak ingin mereset password.'
-                                        : 'Minimal 8 karakter kombinasi huruf dan angka.'}
-                                </FieldDescription>
+                                {(password.length > 0 || !isEdit) ? (
+                                    <PasswordStrengthIndicator password={password} />
+                                ) : null}
+                                {isEdit ? (
+                                    <FieldDescription className="text-xs text-text-muted">
+                                        Kosongkan jika tidak ingin mereset password.
+                                    </FieldDescription>
+                                ) : null}
                             </Field>
                         )}
 
