@@ -1,4 +1,4 @@
-import React, { createContext, useContext } from "react";
+import React, { createContext, memo, useContext } from "react";
 import { Edit2, Trash2, MoreHorizontal, ShieldCheck, Shield } from "lucide-react";
 import {
     DropdownMenu,
@@ -29,6 +29,93 @@ interface RolesContextValue {
 
 export const RolesContext = createContext<RolesContextValue | null>(null);
 
+// ─── Shared Badges & Actions ──────────────────────────────────────────────────
+
+export const RoleScopeBadge = memo(function RoleScopeBadge({
+    scope,
+}: {
+    scope: Role["data_scope"];
+}) {
+    return (
+        <span
+            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider whitespace-nowrap ${
+                scope === "all_data"
+                    ? "bg-primary-light text-primary"
+                    : "bg-amber-50 text-amber-700 border border-amber-200/70"
+            }`}
+        >
+            {scope === "all_data" ? "All Data" : "Assigned Only"}
+        </span>
+    );
+});
+
+export const RoleTypeBadge = memo(function RoleTypeBadge({
+    isSystem,
+}: {
+    isSystem: boolean;
+}) {
+    return isSystem ? (
+        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-gray-100 text-gray-500 border border-border-base whitespace-nowrap">
+            System
+        </span>
+    ) : (
+        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-canvas text-text-primary border border-border-base whitespace-nowrap">
+            Custom
+        </span>
+    );
+});
+
+export const RoleActionsMenu = memo(function RoleActionsMenu({
+    role,
+}: {
+    role: Role;
+}) {
+    const ctx = useContext(RolesContext);
+    if (!ctx) return null;
+    const { handleOpenModal, handleDelete } = ctx;
+
+    return (
+        <div
+            className="flex items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+        >
+            <DropdownMenu>
+                <DropdownMenuTrigger
+                    disabled={role.is_system}
+                    className="w-8 h-8 rounded-lg border border-border-base flex items-center justify-center text-text-muted transition-colors focus:outline-none data-[state=open]:bg-primary-50 data-[state=open]:text-primary outline-none disabled:opacity-30 disabled:cursor-not-allowed"
+                    title={role.is_system ? "Role sistem tidak dapat diubah" : "More Options"}
+                    aria-label={`Aksi untuk role ${role.name}`}
+                >
+                    <MoreHorizontal size={14} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48 font-sans">
+                    <DropdownMenuItem
+                        className="cursor-pointer"
+                        onClick={(e: any) => {
+                            e.stopPropagation();
+                            handleOpenModal(role);
+                        }}
+                    >
+                        <Edit2 className="mr-2 h-4 w-4" />
+                        <span>Edit Role</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                        className="cursor-pointer text-red-600 focus:text-red-700 focus:bg-red-50"
+                        onClick={(e: any) => {
+                            e.stopPropagation();
+                            handleDelete(role);
+                        }}
+                    >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        <span>Delete Role</span>
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
+    );
+});
+
 // ─── Cells ────────────────────────────────────────────────────────────────────
 
 const NameCell = ({ row }: { row: any }) => {
@@ -57,15 +144,7 @@ const ScopeCell = ({ row }: { row: any }) => {
     const role: Role = row.original;
     return (
         <div className="px-6 py-4">
-            <span className={`
-                inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium
-                ${role.data_scope === "all_data"
-                    ? "bg-primary-light text-primary"
-                    : "bg-amber-50 text-amber-700"
-                }
-            `}>
-                {role.data_scope === "all_data" ? "All Data" : "Assigned Only"}
-            </span>
+            <RoleScopeBadge scope={role.data_scope} />
         </div>
     );
 };
@@ -74,15 +153,7 @@ const TypeCell = ({ row }: { row: any }) => {
     const role: Role = row.original;
     return (
         <div className="px-6 py-4">
-            {role.is_system ? (
-                <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-500">
-                    System
-                </span>
-            ) : (
-                <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-semibold bg-primary-light text-primary">
-                    Custom
-                </span>
-            )}
+            <RoleTypeBadge isSystem={role.is_system} />
         </div>
     );
 };
@@ -91,55 +162,19 @@ const UsersCell = ({ row }: { row: any }) => {
     const role: Role = row.original;
     return (
         <div className="px-6 py-4">
-            <span className="text-[13px] text-gray-600 font-medium">{role.users_count}</span>
+            <span className="text-[13px] text-gray-600 font-medium font-mono tabular-nums">
+                {role.users_count}
+            </span>
         </div>
     );
 };
 
 const ActionsCell = ({ row }: { row: any }) => {
-    const ctx = useContext(RolesContext);
     const role: Role = row.original;
 
-    if (!ctx) return null;
-    const { handleOpenModal, handleDelete } = ctx;
-
     return (
-        <div
-            className="flex items-center justify-end gap-3 px-6 py-4 w-max h-full ml-auto"
-            onClick={(e) => e.stopPropagation()}
-        >
-            <DropdownMenu>
-                <DropdownMenuTrigger
-                    disabled={role.is_system}
-                    className="w-8 h-8 rounded-lg border border-border-base flex items-center justify-center text-text-muted transition-colors focus:outline-none data-[state=open]:bg-primary-50 data-[state=open]:text-primary outline-none disabled:opacity-30 disabled:cursor-not-allowed"
-                    title={role.is_system ? "Role sistem tidak dapat diubah" : "More Options"}
-                >
-                    <MoreHorizontal size={14} />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48 font-sans">
-                    <DropdownMenuItem
-                        className="cursor-pointer"
-                        onClick={(e: any) => {
-                            e.stopPropagation();
-                            handleOpenModal(role);
-                        }}
-                    >
-                        <Edit2 className="mr-2 h-4 w-4" />
-                        <span>Edit Role</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                        className="cursor-pointer text-red-600 focus:text-red-700 focus:bg-red-50"
-                        onClick={(e: any) => {
-                            e.stopPropagation();
-                            handleDelete(role);
-                        }}
-                    >
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        <span>Delete Role</span>
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
+        <div className="flex items-center justify-end gap-3 px-6 py-4 w-max h-full ml-auto">
+            <RoleActionsMenu role={role} />
         </div>
     );
 };

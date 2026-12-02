@@ -1,4 +1,4 @@
-import React, { createContext, useContext } from "react";
+import React, { createContext, memo, useContext } from "react";
 import { Edit2, Trash2, CheckCircle2, MoreHorizontal, X } from "lucide-react";
 import * as icons from "lucide-react";
 import { CreatableSelect } from "@/Components/ui/creatable-select";
@@ -20,12 +20,61 @@ export interface Facility {
 
 export const FacilitiesContext = createContext<any>(null);
 
-const DynamicIcon = ({ name }: { name: string }) => {
+export const DynamicIcon = memo(function DynamicIcon({ name }: { name: string }) {
     // @ts-ignore
     const LucideIcon = (icons as any)[name];
     if (!LucideIcon) return <span>-</span>;
     return <LucideIcon className="w-5 h-5" />;
-};
+});
+
+export const FacilityActionsMenu = memo(function FacilityActionsMenu({
+    facility,
+}: {
+    facility: Facility;
+}) {
+    const { setEditId, setForm, setIsAdding, handleDelete } = useContext(FacilitiesContext);
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                className="w-8 h-8 rounded-lg border border-border-base flex items-center justify-center text-text-muted transition-colors focus:outline-none data-[state=open]:bg-primary-50 data-[state=open]:text-primary outline-none"
+                title="More Options"
+                aria-label={`Aksi untuk ${facility.name}`}
+            >
+                <MoreHorizontal size={14} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48 font-sans">
+                <DropdownMenuItem
+                    className="cursor-pointer"
+                    onClick={(e: any) => {
+                        e.stopPropagation();
+                        setEditId(facility.id);
+                        setForm({
+                            category: facility.category,
+                            name: facility.name,
+                            icon_name: facility.icon_name,
+                        });
+                        setIsAdding(false);
+                    }}
+                >
+                    <Edit2 className="mr-2 h-4 w-4" />
+                    <span>Edit Facility</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                    className="cursor-pointer text-red-600 focus:text-red-700 focus:bg-red-50"
+                    onClick={(e: any) => {
+                        e.stopPropagation();
+                        handleDelete(facility.id);
+                    }}
+                >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    <span>Delete Facility</span>
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+});
 
 const CategoryCell = ({ row }: { row: any }) => {
     const { editId, form, setForm, existingCategories } = useContext(FacilitiesContext);
@@ -123,33 +172,7 @@ const ActionsCell = ({ row }: { row: any }) => {
                     </button>
                 </>
             ) : (
-                <DropdownMenu>
-                    <DropdownMenuTrigger
-                        className="w-8 h-8 rounded-lg border border-border-base flex items-center justify-center text-text-muted transition-colors focus:outline-none data-[state=open]:bg-primary-50 data-[state=open]:text-primary outline-none"
-                        title="More Options"
-                    >
-                        <MoreHorizontal size={14} />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48 font-sans">
-                        <DropdownMenuItem className="cursor-pointer" onClick={(e: any) => {
-                            e.stopPropagation();
-                            setEditId(fac.id);
-                            setForm({ category: fac.category, name: fac.name, icon_name: fac.icon_name });
-                            setIsAdding(false);
-                        }}>
-                            <Edit2 className="mr-2 h-4 w-4" />
-                            <span>Edit Facility</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem className="cursor-pointer text-red-600 focus:text-red-700 focus:bg-red-50" onClick={(e: any) => {
-                            e.stopPropagation();
-                            handleDelete(fac.id);
-                        }}>
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            <span>Delete Facility</span>
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                <FacilityActionsMenu facility={fac} />
             )}
         </div>
     );

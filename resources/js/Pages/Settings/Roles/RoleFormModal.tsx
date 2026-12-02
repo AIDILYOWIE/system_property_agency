@@ -98,10 +98,10 @@ const RoleFormModal = memo(({ open, role, onClose }: Props) => {
         >
             <DrawerContent
                 style={{ '--drawer-content-width': '32rem' } as React.CSSProperties}
-                className="flex flex-col max-w-full p-0 rounded-none border-l border-border-base bg-white"
+                className="flex flex-col w-full sm:w-[32rem] max-w-full p-0 rounded-none border-l border-border-base bg-white"
             >
                 {/* Header */}
-                <DrawerHeader className="flex-row items-center justify-between px-6 py-4 border-b border-border-base flex-shrink-0">
+                <DrawerHeader className="flex-row items-center justify-between px-4 py-3.5 sm:px-6 sm:py-4 border-b border-border-base flex-shrink-0">
                     <div>
                         <DrawerTitle className="text-base font-semibold text-text-primary">
                             {isEdit ? 'Edit Role' : 'New Role'}
@@ -119,7 +119,7 @@ const RoleFormModal = memo(({ open, role, onClose }: Props) => {
                 </DrawerHeader>
 
                 {/* Body */}
-                <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+                <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5 space-y-5">
 
                     {/* Name */}
                     <div>
@@ -156,7 +156,7 @@ const RoleFormModal = memo(({ open, role, onClose }: Props) => {
                     {/* Data Scope */}
                     <div>
                         <label className="block text-sm font-medium text-text-primary mb-2">Data Scope</label>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {(['all_data', 'assigned_only'] as const).map(s => (
                                 <button
                                     key={s}
@@ -223,12 +223,12 @@ const RoleFormModal = memo(({ open, role, onClose }: Props) => {
                 </div>
 
                 {/* Footer */}
-                <DrawerFooter className="flex-row justify-end gap-2 px-6 py-4 border-t border-border-base flex-shrink-0">
+                <DrawerFooter className="flex-row justify-end gap-2 px-4 py-3.5 sm:px-6 sm:py-4 border-t border-border-base flex-shrink-0">
                     <button
                         type="button"
                         onClick={onClose}
-                        className="px-4 py-2 text-sm font-medium rounded-lg border border-border-base
-                                   text-text-primary hover:bg-canvas transition-colors"
+                        className="flex-1 sm:flex-initial px-4 py-2 text-sm font-medium rounded-lg border border-border-base
+                                   text-text-primary hover:bg-canvas transition-colors cursor-pointer"
                     >
                         Cancel
                     </button>
@@ -236,8 +236,8 @@ const RoleFormModal = memo(({ open, role, onClose }: Props) => {
                         type="button"
                         onClick={handleSubmit}
                         disabled={submitting}
-                        className="px-4 py-2 text-sm font-semibold rounded-lg bg-primary text-white
-                                   hover:bg-primary-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="flex-1 sm:flex-initial px-4 py-2 text-sm font-semibold rounded-lg bg-primary text-white
+                                   hover:bg-primary-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                     >
                         {submitting ? 'Menyimpan...' : isEdit ? 'Save Changes' : 'Create Role'}
                     </button>

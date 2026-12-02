@@ -225,11 +225,11 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
             swipeDirection="right"
         >
             <DrawerContent
-                style={{ '--drawer-content-width': '400px', width: '400px' } as React.CSSProperties}
-                className="flex flex-col w-[400px] max-w-full p-0 rounded-none border-l border-border-base bg-surface"
+                style={{ '--drawer-content-width': '26rem' } as React.CSSProperties}
+                className="flex flex-col w-full sm:w-[26rem] max-w-full p-0 rounded-none border-l border-border-base bg-surface"
             >
                 {/* Header */}
-                <DrawerHeader className="flex-row items-center justify-between px-6 py-4 border-b border-border-base flex-shrink-0">
+                <DrawerHeader className="flex-row items-center justify-between px-4 py-3.5 sm:px-6 sm:py-4 border-b border-border-base flex-shrink-0">
                     <div>
                         <DrawerTitle className="text-base font-semibold text-text-primary">
                             {isEdit ? 'Edit User' : 'New User'}
@@ -254,7 +254,7 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
                 </DrawerHeader>
 
                 {/* Body */}
-                <div className="flex-1 overflow-y-auto p-6">
+                <div className="flex-1 overflow-y-auto p-4 sm:p-6">
                     <FieldGroup className="gap-4">
                         {/* Full Name */}
                         <Field>
@@ -488,13 +488,13 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
                 </div>
 
                 {/* Footer */}
-                <DrawerFooter className="flex-row justify-end gap-2 px-6 py-4 border-t border-border-base flex-shrink-0">
+                <DrawerFooter className="flex-row justify-end gap-2 px-4 py-3.5 sm:px-6 sm:py-4 border-t border-border-base flex-shrink-0">
                     <Button
                         type="button"
                         variant="outline"
                         size="lg"
                         onClick={onClose}
-                        className="h-10 px-4 border-border-base bg-surface text-text-primary hover:bg-canvas"
+                        className="flex-1 sm:flex-initial h-10 px-4 border-border-base bg-surface text-text-primary hover:bg-canvas"
                     >
                         Batal
                     </Button>
@@ -503,7 +503,7 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
                         size="lg"
                         onClick={handleSubmit}
                         disabled={submitting}
-                        className="h-10 px-4 bg-primary text-white hover:bg-primary-hover font-semibold"
+                        className="flex-1 sm:flex-initial h-10 px-4 bg-primary text-white hover:bg-primary-hover font-semibold"
                     >
                         {submitting ? (
                             <>

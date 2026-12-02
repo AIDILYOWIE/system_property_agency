@@ -39,8 +39,8 @@ export default function SettingsIndex({ facilities, roles, users }: Props) {
             <Head title="Settings" />
 
             {/* ── Tab nav ───────────────────────────────────────────── */}
-            <div className="mb-4 overflow-hidden">
-                <nav className="flex items-end gap-0 mt-4" aria-label="Settings tabs">
+            <div className="mb-4 border-b border-border-base overflow-x-auto custom-scrollbar">
+                <nav className="flex items-end gap-1 sm:gap-2 mt-2 min-w-max" aria-label="Settings tabs">
                     {TABS.map(({ key, label, icon: Icon, disabled }) => {
                         const isActive = activeTab === key;
                         return (
@@ -52,8 +52,8 @@ export default function SettingsIndex({ facilities, roles, users }: Props) {
                                 aria-selected={isActive}
                                 role="tab"
                                 className={`
-                                    relative flex items-center gap-2 px-4 py-3 text-sm font-semibold
-                                    border-b-2 transition-colors duration-150 focus:outline-none
+                                    relative flex items-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold
+                                    border-b-2 -mb-px transition-colors duration-150 focus:outline-none whitespace-nowrap shrink-0 cursor-pointer
                                     disabled:opacity-30 disabled:pointer-events-none
                                     ${isActive
                                         ? 'border-primary text-primary'
@@ -72,8 +72,8 @@ export default function SettingsIndex({ facilities, roles, users }: Props) {
             {/* ── Content ───────────────────────────────────────────── */}
             <div role="tabpanel">
                 {activeTab === 'general' && (
-                    <div className="bg-white rounded-2xl border border-border-base shadow-card p-6 flex items-center justify-center min-h-[300px]">
-                        <p className="text-sm text-text-muted">Pengaturan General dalam tahap pengembangan.</p>
+                    <div className="bg-white rounded-2xl border border-border-base shadow-card p-4 sm:p-6 flex items-center justify-center min-h-[240px] sm:min-h-[300px]">
+                        <p className="text-sm text-text-muted text-center">Pengaturan General dalam tahap pengembangan.</p>
                     </div>
                 )}
 

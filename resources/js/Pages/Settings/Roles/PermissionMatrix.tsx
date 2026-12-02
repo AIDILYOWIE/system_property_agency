@@ -94,17 +94,17 @@ const PermissionMatrix = memo(({ permissions, onChange, readonly = false, overri
                             return (
                                 <div
                                     key={key}
-                                    className="flex items-center justify-between px-3 py-2 rounded-lg bg-canvas hover:bg-gray-50 transition-colors"
+                                    className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg bg-canvas hover:bg-gray-50 transition-colors"
                                 >
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-sm text-text-primary">{label}</span>
+                                    <div className="flex items-center flex-wrap gap-1.5 min-w-0 flex-1">
+                                        <span className="text-xs sm:text-sm text-text-primary">{label}</span>
                                         {critical && (
-                                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-error/10 text-error">
+                                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-error/10 text-error whitespace-nowrap">
                                                 Critical
                                             </span>
                                         )}
                                         {hasOverride && (
-                                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-info/10 text-info">
+                                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-info/10 text-info whitespace-nowrap">
                                                 Override
                                             </span>
                                         )}
@@ -127,8 +127,8 @@ const PermissionMatrix = memo(({ permissions, onChange, readonly = false, overri
                                             }
                                         }}
                                         className={`
-                                            relative inline-flex h-5 w-9 items-center rounded-full
-                                            transition-colors duration-200 focus:outline-none
+                                            relative inline-flex h-5 w-9 flex-shrink-0 items-center rounded-full
+                                            transition-colors duration-200 focus:outline-none cursor-pointer
                                             disabled:opacity-40 disabled:cursor-not-allowed
                                             ${isOn ? 'bg-primary' : 'bg-gray-200'}
                                         `}
