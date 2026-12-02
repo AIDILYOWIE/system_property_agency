@@ -1,43 +1,38 @@
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { PageProps } from '@/types';
-import { Head } from '@inertiajs/react';
-import DeleteUserForm from './Partials/DeleteUserForm';
+import { Head, usePage } from '@inertiajs/react';
+import DashboardLayout from '@/Layouts/DashboardLayout';
+import type { PageProps } from '@/types';
+import ProfileInformationCard from './Partials/ProfileInformationCard';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm';
-import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm';
 
-export default function Edit({
-    mustVerifyEmail,
-    status,
-}: PageProps<{ mustVerifyEmail: boolean; status?: string }>) {
+interface ProfileMeta {
+    pending_email?: string | null;
+    last_login_at?: string | null;
+}
+
+export default function ProfileEdit({
+    profile,
+}: PageProps<{ status?: string; profile?: ProfileMeta }>) {
+    const { auth } = usePage<PageProps>().props;
+
     return (
-        <AuthenticatedLayout
-            header={
-                <h2 className="text-xl font-semibold leading-tight text-gray-800">
-                    Profile
-                </h2>
-            }
+        <DashboardLayout
+            pageTitle="Profil Saya"
+            pageDescription="Lihat detail identitas akun dan kelola kata sandi pribadi Anda."
         >
-            <Head title="Profile" />
+            <Head title="Profil Saya" />
 
-            <div className="py-12">
-                <div className="mx-auto max-w-7xl space-y-6 sm:px-6 lg:px-8">
-                    <div className="bg-white p-4 shadow sm:rounded-lg sm:p-8">
-                        <UpdateProfileInformationForm
-                            mustVerifyEmail={mustVerifyEmail}
-                            status={status}
-                            className="max-w-xl"
-                        />
-                    </div>
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+                <div className="lg:col-span-7">
+                    <ProfileInformationCard
+                        user={auth.user}
+                        pendingEmail={profile?.pending_email}
+                    />
+                </div>
 
-                    <div className="bg-white p-4 shadow sm:rounded-lg sm:p-8">
-                        <UpdatePasswordForm className="max-w-xl" />
-                    </div>
-
-                    <div className="bg-white p-4 shadow sm:rounded-lg sm:p-8">
-                        <DeleteUserForm className="max-w-xl" />
-                    </div>
+                <div className="lg:col-span-5">
+                    <UpdatePasswordForm />
                 </div>
             </div>
-        </AuthenticatedLayout>
+        </DashboardLayout>
     );
 }

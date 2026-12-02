@@ -1,9 +1,22 @@
 <?php
 
+use App\Models\Role;
 use App\Models\User;
 
-test('profile page is displayed', function () {
-    $user = User::factory()->create();
+test('profile page displays read-only user identity without update or delete actions', function () {
+    $role = Role::create([
+        'name'        => 'Sales Agent',
+        'description' => 'Agen lapangan',
+        'data_scope'  => 'assigned_only',
+        'is_system'   => false,
+        'permissions' => [],
+    ]);
+
+    $user = User::factory()->create([
+        'phone'   => '6281234567890',
+        'role_id' => $role->id,
+        'status'  => 'active',
+    ]);
 
     $response = $this
         ->actingAs($user)
@@ -12,46 +25,48 @@ test('profile page is displayed', function () {
     $response->assertOk();
 });
 
-test('profile information can be updated', function () {
-    $user = User::factory()->create();
+test('guests are redirected to login when accessing profile', function () {
+    $this->get('/profile')->assertRedirect('/login');
+});
+
+test('suspended user is logged out when accessing profile', function () {
+    $user = User::factory()->create([
+        'status' => 'suspended',
+    ]);
+
+    $response = $this
+        ->actingAs($user)
+        ->get('/profile');
+
+    $response->assertRedirect('/login');
+    $this->assertGuest();
+});
+
+test('profile identity cannot be updated directly via PATCH /profile', function () {
+    $user = User::factory()->create([
+        'name'  => 'Original Name',
+        'email' => 'original@chrisproperty.com',
+        'status' => 'active',
+    ]);
 
     $response = $this
         ->actingAs($user)
         ->patch('/profile', [
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+            'name'  => 'Hacked Name',
+            'email' => 'hacked@chrisproperty.com',
         ]);
 
-    $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect('/profile');
+    $response->assertStatus(405);
 
     $user->refresh();
-
-    $this->assertSame('Test User', $user->name);
-    $this->assertSame('test@example.com', $user->email);
-    $this->assertNull($user->email_verified_at);
+    $this->assertSame('Original Name', $user->name);
+    $this->assertSame('original@chrisproperty.com', $user->email);
 });
 
-test('email verification status is unchanged when the email address is unchanged', function () {
-    $user = User::factory()->create();
-
-    $response = $this
-        ->actingAs($user)
-        ->patch('/profile', [
-            'name' => 'Test User',
-            'email' => $user->email,
-        ]);
-
-    $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect('/profile');
-
-    $this->assertNotNull($user->refresh()->email_verified_at);
-});
-
-test('user can delete their account', function () {
-    $user = User::factory()->create();
+test('authenticated user cannot self-delete account via DELETE /profile', function () {
+    $user = User::factory()->create([
+        'status' => 'active',
+    ]);
 
     $response = $this
         ->actingAs($user)
@@ -59,27 +74,6 @@ test('user can delete their account', function () {
             'password' => 'password',
         ]);
 
-    $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect('/');
-
-    $this->assertGuest();
-    $this->assertNull($user->fresh());
-});
-
-test('correct password must be provided to delete account', function () {
-    $user = User::factory()->create();
-
-    $response = $this
-        ->actingAs($user)
-        ->from('/profile')
-        ->delete('/profile', [
-            'password' => 'wrong-password',
-        ]);
-
-    $response
-        ->assertSessionHasErrors('password')
-        ->assertRedirect('/profile');
-
+    $response->assertStatus(405);
     $this->assertNotNull($user->fresh());
 });

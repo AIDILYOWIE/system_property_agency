@@ -1,5 +1,5 @@
 import { type FC, type ReactNode, memo, useEffect } from 'react';
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import type { PageProps } from '@/types';
 import { SidebarProvider } from '@/contexts/SidebarContext';
 import Sidebar, { MobileMenuButton, NotificationBell } from '@/Components/Sidebar';
@@ -75,11 +75,15 @@ const Topbar: FC<TopbarProps> = memo(({ pageTitle, pageDescription, actions }) =
                 <NotificationBell count={0} />
 
                 {/* User avatar & role badge (desktop topbar) */}
-                <div className="hidden sm:flex items-center gap-2.5 pl-2 border-l border-border-base ml-1">
+                <Link
+                    href={route('profile.edit')}
+                    className="hidden sm:flex items-center gap-2.5 pl-3 pr-2 py-1 border-l border-border-base ml-1 rounded-r-lg hover:bg-canvas transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    aria-label={`Buka Profil Saya: ${auth?.user?.name ?? 'User'}`}
+                >
                     <div
                         className="w-7 h-7 rounded-full bg-primary-light text-primary
                                    flex items-center justify-center text-xs font-bold select-none"
-                        aria-label={`User: ${auth?.user?.name}`}
+                        aria-hidden="true"
                     >
                         {auth?.user?.name?.[0]?.toUpperCase() ?? 'U'}
                     </div>
@@ -93,7 +97,7 @@ const Topbar: FC<TopbarProps> = memo(({ pageTitle, pageDescription, actions }) =
                             </span>
                         )}
                     </div>
-                </div>
+                </Link>
             </div>
         </header>
     );
