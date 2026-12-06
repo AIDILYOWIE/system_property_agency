@@ -63,6 +63,7 @@ interface Customer {
     customer_type: CustomerType;
     pipeline_status: PipelineStatus;
     source: string;
+    utm_source?: string | null;
     utm_medium?: string | null;
     referrer?: string | null;
     notes: string;
@@ -221,6 +222,17 @@ const CustomerProfileCard = memo(function CustomerProfileCard({
                             <Globe size={14} className="flex-shrink-0" />
                             {customer.source}
                         </span>
+                        {customer.utm_source && (
+                            <span className="flex items-center gap-1.5 font-medium text-primary bg-primary-light px-2 py-0.5 rounded-md border border-primary/20">
+                                utm_source:{" "}
+                                <span
+                                    className="font-bold truncate max-w-[150px]"
+                                    title={customer.utm_source}
+                                >
+                                    {customer.utm_source}
+                                </span>
+                            </span>
+                        )}
                         {customer.utm_medium && (
                             <span className="flex items-center gap-1.5 font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                                 utm_medium:{" "}

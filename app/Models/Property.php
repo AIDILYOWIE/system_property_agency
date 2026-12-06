@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,6 +11,14 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Property extends Model
 {
     use HasUuids;
+
+    /**
+     * Scope query strictly to publicly visible listings (US 1.5).
+     */
+    public function scopePublished(Builder $query): Builder
+    {
+        return $query->where('visibility', 'published');
+    }
 
     protected $fillable = [
         'seller_id',

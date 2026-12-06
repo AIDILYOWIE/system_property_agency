@@ -17,6 +17,7 @@ class Client extends Model
         'phone',
         'email',
         'source',
+        'utm_source',
         'notes',
         'extra_data',
         'last_active_at',
