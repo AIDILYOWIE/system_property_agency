@@ -112,7 +112,7 @@ const LogoutOtherDevicesCard = memo(function LogoutOtherDevicesCard({
             title="Sesi & Keamanan"
             subtitle="Putuskan sesi login pada browser atau perangkat lain"
             action={
-                <span className="inline-flex items-center rounded-full border border-border-base bg-canvas px-2.5 py-1 font-mono text-xs font-medium text-text-secondary tabular-nums">
+                <span className="inline-flex items-center rounded-full border border-border-base bg-canvas px-2.5 py-1 text-xs font-medium text-text-secondary tabular-nums">
                     {activeSessionsCount} sesi
                 </span>
             }
@@ -152,7 +152,7 @@ const LogoutOtherDevicesCard = memo(function LogoutOtherDevicesCard({
                 className="h-10 w-full justify-center gap-2 border-danger/30 bg-surface text-danger hover:bg-danger/10 hover:text-danger"
             >
                 <LogOut size={16} aria-hidden="true" />
-                <span>Keluar dari Semua Perangkat</span>
+                <span>Keluarkan dari semua perangkat</span>
             </Button>
 
             <AlertDialog open={dialogOpen} onOpenChange={handleDialogChange}>

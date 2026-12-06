@@ -70,7 +70,7 @@ class LoginRequest extends FormRequest
 
         // Only reveal suspended status after verifying credentials (anti-enumeration)
         if ($user->status === 'suspended') {
-            RateLimiter::clear($this->throttleKey());
+            $this->clearThrottleAndLockoutSession();
 
             throw ValidationException::withMessages([
                 'email' => 'Akun Anda telah dinonaktifkan. Hubungi Administrator.',
@@ -95,7 +95,7 @@ class LoginRequest extends FormRequest
             'last_login_ip' => substr((string) $this->ip(), 0, 45),
         ])->save();
 
-        RateLimiter::clear($this->throttleKey());
+        $this->clearThrottleAndLockoutSession();
     }
 
     /**
@@ -106,12 +106,21 @@ class LoginRequest extends FormRequest
     public function ensureIsNotRateLimited(): void
     {
         if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+            $this->clearLockoutSession();
+
             return;
         }
 
         event(new Lockout($this));
 
-        $seconds = RateLimiter::availableIn($this->throttleKey());
+        $seconds = max(1, RateLimiter::availableIn($this->throttleKey()));
+
+        if ($this->hasSession()) {
+            $this->session()->put('login_lockout', [
+                'email' => (string) $this->input('email'),
+                'expires_at' => now()->timestamp + $seconds,
+            ]);
+        }
 
         throw ValidationException::withMessages([
             'email' => "Terlalu banyak percobaan. Coba lagi dalam {$seconds} detik.",
@@ -119,10 +128,37 @@ class LoginRequest extends FormRequest
     }
 
     /**
+     * Remove active login lockout metadata from the current session.
+     */
+    private function clearLockoutSession(): void
+    {
+        if ($this->hasSession()) {
+            $this->session()->forget('login_lockout');
+        }
+    }
+
+    /**
+     * Reset both the rate limiter counter and session lockout metadata.
+     */
+    private function clearThrottleAndLockoutSession(): void
+    {
+        RateLimiter::clear($this->throttleKey());
+        $this->clearLockoutSession();
+    }
+
+    /**
+     * Build the canonical login rate limiting key for an email and IP pair.
+     */
+    public static function throttleKeyFor(string $email, ?string $ip): string
+    {
+        return Str::transliterate(Str::lower(trim($email)) . '|' . ($ip ?? ''));
+    }
+
+    /**
      * Get the rate limiting throttle key for the request.
      */
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+        return self::throttleKeyFor($this->string('email'), $this->ip());
     }
 }

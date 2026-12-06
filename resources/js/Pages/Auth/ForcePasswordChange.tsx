@@ -2,7 +2,7 @@ import { useState, useCallback, type FormEventHandler } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { AlertTriangle, Eye, EyeOff, Loader2, Lock } from 'lucide-react';
 import GuestLayout from '@/Layouts/GuestLayout';
-import PasswordStrengthIndicator from '@/Components/PasswordStrengthIndicator';
+import PasswordStrengthMeter from '@/Components/PasswordStrengthMeter';
 import { Button } from '@/Components/ui/button';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/Components/ui/field';
 import {
@@ -99,7 +99,7 @@ export default function ForcePasswordChange({
                                 </InputGroupButton>
                             </InputGroupAddon>
                         </InputGroup>
-                        <PasswordStrengthIndicator password={data.password} />
+                        <PasswordStrengthMeter password={data.password} />
                         {errors.password ? (
                             <FieldError className="text-xs font-medium text-danger">
                                 {errors.password}

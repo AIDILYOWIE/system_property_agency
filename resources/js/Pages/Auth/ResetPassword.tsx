@@ -1,8 +1,8 @@
 import { useCallback, useState, type FormEventHandler } from 'react';
-import { Head, useForm } from '@inertiajs/react';
-import { Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
+import { Head, Link, useForm } from '@inertiajs/react';
+import { ArrowLeft, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
 import GuestLayout from '@/Layouts/GuestLayout';
-import PasswordStrengthIndicator from '@/Components/PasswordStrengthIndicator';
+import PasswordStrengthMeter from '@/Components/PasswordStrengthMeter';
 import { Button } from '@/Components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/Components/ui/field';
 import {
@@ -71,6 +71,7 @@ export default function ResetPassword({
                                 value={data.email}
                                 autoComplete="username"
                                 required
+                                placeholder="nama@chrisproperty.com"
                                 aria-invalid={Boolean(errors.email)}
                                 onChange={(e) => setData('email', e.target.value)}
                                 className="!bg-canvas py-2.5"
@@ -119,7 +120,7 @@ export default function ResetPassword({
                                 </InputGroupButton>
                             </InputGroupAddon>
                         </InputGroup>
-                        <PasswordStrengthIndicator password={data.password} />
+                        <PasswordStrengthMeter password={data.password} />
                         {errors.password ? (
                             <FieldError className="text-xs font-medium text-danger">
                                 {errors.password}
@@ -186,6 +187,16 @@ export default function ResetPassword({
                             <span>Simpan Password Baru</span>
                         )}
                     </Button>
+
+                    <div className="text-center">
+                        <Link
+                            href={route('login')}
+                            className="inline-flex items-center gap-1.5 text-sm font-medium text-text-secondary transition-colors hover:text-primary"
+                        >
+                            <ArrowLeft size={14} aria-hidden="true" />
+                            Kembali ke Login
+                        </Link>
+                    </div>
                 </FieldGroup>
             </form>
         </GuestLayout>

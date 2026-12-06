@@ -45,8 +45,9 @@ export function evaluatePassword(password: string): PasswordEvaluation {
     }
 
     const hasMixedCase = LOWER_REGEX.test(password) && UPPER_REGEX.test(password);
+    const hasSymbol = SYMBOL_REGEX.test(password);
     const hasExtraComplexity =
-        password.length >= 12 || (hasMixedCase && SYMBOL_REGEX.test(password)) || hasMixedCase;
+        password.length >= 12 || hasMixedCase || hasSymbol;
 
     if (hasExtraComplexity && password.length >= 10) {
         return {

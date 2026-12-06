@@ -1,4 +1,4 @@
-import { useState, useCallback, type FormEventHandler } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEventHandler } from 'react';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
 import GuestLayout from '@/Layouts/GuestLayout';
@@ -14,20 +14,117 @@ import { Label } from '@/Components/ui/label';
 import { Switch } from '@/Components/ui/switch';
 import type { PageProps } from '@/types';
 
+interface LoginLockout {
+    seconds: number;
+    email?: string | null;
+}
+
 interface LoginProps {
     status?: string;
     canResetPassword: boolean;
+    lockout?: LoginLockout | null;
 }
 
-export default function Login({ status, canResetPassword }: LoginProps) {
+const LOCKOUT_SECONDS_PATTERN = /(?:dalam|in)\s+(\d+)\s+(?:detik|seconds)/i;
+
+function parseLockoutSeconds(message?: string): number {
+    if (!message) {
+        return 0;
+    }
+
+    const match = LOCKOUT_SECONDS_PATTERN.exec(message);
+    if (!match) {
+        return 0;
+    }
+
+    const parsed = Number.parseInt(match[1], 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+export default function Login({ status, canResetPassword, lockout = null }: LoginProps) {
     const { flash } = usePage<PageProps>().props;
     const [showPassword, setShowPassword] = useState(false);
 
-    const { data, setData, post, processing, errors, reset } = useForm({
-        email: '',
+    const { data, setData, post, processing, errors, reset, clearErrors } = useForm({
+        email: lockout?.email ?? '',
         password: '',
         remember: false,
     });
+
+    const initialLockoutSeconds =
+        lockout && lockout.seconds > 0
+            ? lockout.seconds
+            : parseLockoutSeconds(errors.email);
+
+    const [lockoutDeadline, setLockoutDeadline] = useState<number | null>(() =>
+        initialLockoutSeconds > 0 ? Date.now() + initialLockoutSeconds * 1000 : null,
+    );
+    const [remainingSeconds, setRemainingSeconds] = useState<number>(initialLockoutSeconds);
+
+    const lastHandledLockoutRef = useRef<LoginLockout | null | undefined>(lockout);
+    const lastHandledErrorRef = useRef<string | undefined>(errors.email);
+
+    useEffect(() => {
+        const lockoutChanged = lockout !== lastHandledLockoutRef.current;
+        const errorChanged = errors.email !== lastHandledErrorRef.current;
+
+        if (!lockoutChanged && !errorChanged) {
+            return;
+        }
+
+        if (lockoutChanged) {
+            lastHandledLockoutRef.current = lockout;
+        }
+        if (errorChanged) {
+            lastHandledErrorRef.current = errors.email;
+        }
+
+        const parsedErrorSeconds = parseLockoutSeconds(errors.email);
+        const nextSeconds =
+            lockoutChanged && lockout && lockout.seconds > 0
+                ? lockout.seconds
+                : errorChanged && parsedErrorSeconds > 0
+                  ? parsedErrorSeconds
+                  : 0;
+
+        if (nextSeconds > 0) {
+            setLockoutDeadline(Date.now() + nextSeconds * 1000);
+            setRemainingSeconds(nextSeconds);
+            return;
+        }
+
+        if (lockoutChanged && lockout === null && parsedErrorSeconds === 0) {
+            setLockoutDeadline(null);
+            setRemainingSeconds(0);
+        }
+    }, [lockout, errors.email]);
+
+    useEffect(() => {
+        if (lockoutDeadline === null) {
+            return;
+        }
+
+        const syncRemainingTime = () => {
+            const nextRemaining = Math.max(0, Math.ceil((lockoutDeadline - Date.now()) / 1000));
+
+            if (nextRemaining <= 0) {
+                setLockoutDeadline(null);
+                setRemainingSeconds(0);
+                clearErrors('email');
+                return;
+            }
+
+            setRemainingSeconds((prev) => (prev === nextRemaining ? prev : nextRemaining));
+        };
+
+        syncRemainingTime();
+        const intervalId = window.setInterval(syncRemainingTime, 250);
+
+        return () => window.clearInterval(intervalId);
+    }, [lockoutDeadline, clearErrors]);
+
+    const isLockedOut = remainingSeconds > 0;
+    const isFormDisabled = processing || isLockedOut;
 
     const togglePassword = useCallback(() => {
         setShowPassword((prev) => !prev);
@@ -44,15 +141,20 @@ export default function Login({ status, canResetPassword }: LoginProps) {
         (e) => {
             e.preventDefault();
 
+            if (processing || isLockedOut) {
+                return;
+            }
+
             post(route('login'), {
                 onFinish: () => reset('password'),
             });
         },
-        [post, reset],
+        [processing, isLockedOut, post, reset],
     );
 
     const flashError = flash?.error;
     const flashSuccess = status || flash?.success;
+    const hasEmailError = Boolean(errors.email) || isLockedOut;
 
     return (
         <GuestLayout
@@ -85,7 +187,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
             <form onSubmit={submit} noValidate>
                 <FieldGroup>
                     {/* Email */}
-                    <Field data-invalid={Boolean(errors.email)}>
+                    <Field data-invalid={hasEmailError}>
                         <FieldLabel htmlFor="email" required>
                             Email
                         </FieldLabel>
@@ -101,15 +203,26 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                 autoComplete="email"
                                 autoFocus
                                 required
+                                disabled={isFormDisabled}
                                 placeholder="nama@chrisproperty.com"
-                                aria-invalid={Boolean(errors.email)}
+                                aria-invalid={hasEmailError}
                                 onChange={(e) => setData('email', e.target.value)}
-                                className="!bg-canvas py-2.5"
+                                className="!bg-canvas py-2.5 disabled:cursor-not-allowed"
                             />
                         </InputGroup>
-                        {errors.email && (
-                            <FieldError className="text-xs font-medium text-danger">
-                                {errors.email}
+                        {hasEmailError && (
+                            <FieldError
+                                aria-live={isLockedOut ? 'polite' : undefined}
+                                className="text-xs font-medium text-danger"
+                            >
+                                {isLockedOut ? (
+                                    <>
+                                        Terlalu banyak percobaan. Coba lagi dalam{' '}
+                                        <span className="tabular-nums">{remainingSeconds}</span> detik.
+                                    </>
+                                ) : (
+                                    errors.email
+                                )}
                             </FieldError>
                         )}
                     </Field>
@@ -130,21 +243,23 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                 value={data.password}
                                 autoComplete="current-password"
                                 required
+                                disabled={isFormDisabled}
                                 placeholder="Masukkan password"
                                 aria-invalid={Boolean(errors.password)}
                                 onChange={(e) => setData('password', e.target.value)}
-                                className="!bg-canvas py-2.5"
+                                className="!bg-canvas py-2.5 disabled:cursor-not-allowed"
                             />
                             <InputGroupAddon align="inline-end" className="pr-2.5">
                                 <InputGroupButton
                                     type="button"
                                     size="icon-xs"
                                     variant="ghost"
+                                    disabled={isFormDisabled}
                                     onClick={togglePassword}
                                     aria-label={
                                         showPassword ? 'Sembunyikan password' : 'Tampilkan password'
                                     }
-                                    className="text-text-muted hover:text-text-primary"
+                                    className="text-text-muted hover:text-text-primary disabled:cursor-not-allowed"
                                 >
                                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                                 </InputGroupButton>
@@ -164,11 +279,16 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                 id="remember"
                                 name="remember"
                                 checked={data.remember}
+                                disabled={isFormDisabled}
                                 onCheckedChange={handleRememberChange}
                             />
                             <Label
                                 htmlFor="remember"
-                                className="text-sm font-normal text-text-secondary cursor-pointer"
+                                className={`text-sm font-normal text-text-secondary ${
+                                    isFormDisabled
+                                        ? 'cursor-not-allowed opacity-50'
+                                        : 'cursor-pointer'
+                                }`}
                             >
                                 Ingat Saya
                             </Label>
@@ -188,14 +308,16 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                     <Button
                         type="submit"
                         size="lg"
-                        disabled={processing}
-                        className="w-full h-10 bg-primary text-white hover:bg-primary-hover font-medium"
+                        disabled={isFormDisabled}
+                        className="w-full h-10 bg-primary text-white hover:bg-primary-hover font-medium disabled:cursor-not-allowed"
                     >
                         {processing ? (
                             <>
                                 <Loader2 size={16} className="animate-spin" aria-hidden="true" />
                                 <span>Memproses...</span>
                             </>
+                        ) : isLockedOut ? (
+                            <span className="tabular-nums">Coba lagi dalam {remainingSeconds} detik</span>
                         ) : (
                             <span>Masuk</span>
                         )}

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\LoginRequest;
 use App\Models\User;
 use App\Support\PasswordPolicy;
 use Illuminate\Auth\Events\PasswordReset;
@@ -11,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -18,6 +20,8 @@ use Inertia\Response;
 
 class NewPasswordController extends Controller
 {
+    private const INVALID_RESET_MESSAGE = 'Tautan reset password tidak valid atau telah kedaluwarsa.';
+
     /**
      * Display the password reset view.
      */
@@ -43,6 +47,7 @@ class NewPasswordController extends Controller
                 'password' => PasswordPolicy::rules(),
             ],
             [
+                'token.required' => self::INVALID_RESET_MESSAGE,
                 'email.required' => 'Email wajib diisi.',
                 'email.email'    => 'Format email tidak valid.',
                 ...PasswordPolicy::messages('password', 'Password baru wajib diisi.'),
@@ -55,7 +60,7 @@ class NewPasswordController extends Controller
         // US 6.3 Rule 2: Block suspended users from executing token-based reset
         if ($targetUser && $targetUser->status === 'suspended') {
             throw ValidationException::withMessages([
-                'email' => ['Tautan reset password tidak valid atau telah kedaluwarsa.'],
+                'email' => [self::INVALID_RESET_MESSAGE],
             ]);
         }
 
@@ -70,9 +75,10 @@ class NewPasswordController extends Controller
             $credentials,
             function (User $user) use ($request) {
                 $user->forceFill([
-                    'password'             => Hash::make((string) $request->input('password')),
-                    'remember_token'       => Str::random(60),
-                    'must_change_password' => false,
+                    'password'              => Hash::make((string) $request->input('password')),
+                    'remember_token'        => Str::random(60),
+                    'must_change_password'  => false,
+                    'activation_token_hash' => null,
                 ])->save();
 
                 // US 6.3 Rule 4: Invalidate all active sessions on other devices after password reset
@@ -81,6 +87,9 @@ class NewPasswordController extends Controller
                         ->where('user_id', $user->id)
                         ->delete();
                 }
+
+                // Clear login lockout counter for this email + client IP upon successful recovery
+                RateLimiter::clear(LoginRequest::throttleKeyFor($user->email, $request->ip()));
 
                 event(new PasswordReset($user));
             }
@@ -93,8 +102,12 @@ class NewPasswordController extends Controller
             );
         }
 
+        $errorMessage = $status === Password::RESET_THROTTLED
+            ? 'Terlalu banyak percobaan reset password. Coba lagi beberapa saat.'
+            : self::INVALID_RESET_MESSAGE;
+
         throw ValidationException::withMessages([
-            'email' => [trans($status)],
+            'email' => [$errorMessage],
         ]);
     }
 }

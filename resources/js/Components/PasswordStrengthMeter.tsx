@@ -17,19 +17,19 @@ const LABEL_COLORS: Record<0 | 1 | 2 | 3, string> = {
     3: 'text-primary',
 };
 
-interface PasswordStrengthIndicatorProps {
+interface PasswordStrengthMeterProps {
     password: string;
     className?: string;
 }
 
 /**
- * Compact visual password strength indicator and requirement checklist
- * aligned with DESIGN.md color tokens and US 6.2/6.3/6.4 password policy.
+ * Compact visual password strength meter and policy checklist
+ * aligned with DESIGN.md color tokens and US 6.1/6.2/6.3/6.4 password rules.
  */
-const PasswordStrengthIndicator = memo(function PasswordStrengthIndicator({
+const PasswordStrengthMeter = memo(function PasswordStrengthMeter({
     password,
     className,
-}: PasswordStrengthIndicatorProps) {
+}: PasswordStrengthMeterProps) {
     const evalResult = useMemo(() => evaluatePassword(password), [password]);
     const hasInput = password.length > 0;
     const hasLetterAndDigit = evalResult.hasLetter && evalResult.hasDigit;
@@ -46,7 +46,15 @@ const PasswordStrengthIndicator = memo(function PasswordStrengthIndicator({
         <div className={cn('space-y-2 pt-1', className)}>
             {hasInput ? (
                 <div className="flex items-center gap-2">
-                    <div className="grid flex-1 grid-cols-3 gap-1.5" aria-hidden="true">
+                    <div
+                        role="meter"
+                        aria-label="Kekuatan password"
+                        aria-valuemin={0}
+                        aria-valuemax={3}
+                        aria-valuenow={evalResult.score}
+                        aria-valuetext={evalResult.label}
+                        className="grid flex-1 grid-cols-3 gap-1.5"
+                    >
                         {[1, 2, 3].map((step) => (
                             <div
                                 key={step}
@@ -60,6 +68,7 @@ const PasswordStrengthIndicator = memo(function PasswordStrengthIndicator({
                         ))}
                     </div>
                     <span
+                        aria-live="polite"
                         className={cn(
                             'text-xs font-medium whitespace-nowrap',
                             LABEL_COLORS[evalResult.score],
@@ -92,5 +101,5 @@ const PasswordStrengthIndicator = memo(function PasswordStrengthIndicator({
     );
 });
 
-PasswordStrengthIndicator.displayName = 'PasswordStrengthIndicator';
-export default PasswordStrengthIndicator;
+PasswordStrengthMeter.displayName = 'PasswordStrengthMeter';
+export default PasswordStrengthMeter;

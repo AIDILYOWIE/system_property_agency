@@ -45,7 +45,7 @@ import {
     SelectValue,
 } from '@/Components/ui/select';
 import PermissionMatrix, { Permissions, buildEmptyPermissions } from '../Roles/PermissionMatrix';
-import PasswordStrengthIndicator from '@/Components/PasswordStrengthIndicator';
+import PasswordStrengthMeter from '@/Components/PasswordStrengthMeter';
 import { meetsPasswordPolicy } from '@/lib/password';
 import type { AppUser } from './column';
 import type { Role } from '../Roles/RoleFormModal';
@@ -443,7 +443,7 @@ const UserFormModal = memo(({ open, user, roles, onClose }: Props) => {
                                     </InputGroupAddon>
                                 </InputGroup>
                                 {(password.length > 0 || !isEdit) ? (
-                                    <PasswordStrengthIndicator password={password} />
+                                    <PasswordStrengthMeter password={password} />
                                 ) : null}
                                 {isEdit ? (
                                     <FieldDescription className="text-xs text-text-muted">

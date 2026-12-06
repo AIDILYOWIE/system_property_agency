@@ -2,7 +2,7 @@ import { memo, useCallback, useRef, useState, type FormEventHandler } from 'reac
 import { useForm } from '@inertiajs/react';
 import { Check, Eye, EyeOff, KeyRound, Loader2, Lock } from 'lucide-react';
 import SectionCard from '@/Components/SectionCard';
-import PasswordStrengthIndicator from '@/Components/PasswordStrengthIndicator';
+import PasswordStrengthMeter from '@/Components/PasswordStrengthMeter';
 import { Button } from '@/Components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/Components/ui/field';
 import {
@@ -148,7 +148,7 @@ const UpdatePasswordForm = memo(function UpdatePasswordForm({
                                 </InputGroup>
 
                                 {name === 'password' ? (
-                                    <PasswordStrengthIndicator password={data.password} />
+                                    <PasswordStrengthMeter password={data.password} />
                                 ) : null}
 
                                 {fieldError ? (

@@ -83,7 +83,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                                 <span>Mengirim...</span>
                             </>
                         ) : (
-                            <span>Kirim Tautan Reset Password</span>
+                            <span>Kirim</span>
                         )}
                     </Button>
 
