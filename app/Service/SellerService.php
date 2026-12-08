@@ -4,6 +4,8 @@ namespace App\Service;
 
 use App\Models\Property;
 use App\Models\Seller;
+use App\Support\Assignment;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
 class SellerService
@@ -17,13 +19,9 @@ class SellerService
      */
     public function createSeller(array $data): Seller
     {
-        // 1. Auto-format phone: non-digit removal, replace 08 with 628
-        $cleanPhone = preg_replace('/[^0-9]/', '', $data['phone'] ?? '');
-        if (str_starts_with($cleanPhone, '08')) {
-            $cleanPhone = '628' . substr($cleanPhone, 2);
-        }
+        $cleanPhone = $this->formatPhone($data['phone'] ?? '');
 
-        // 2. Re-check uniqueness after formatting
+        // Re-check uniqueness after formatting
         if (Seller::where('phone', $cleanPhone)->exists()) {
             throw ValidationException::withMessages([
                 'phone' => 'Nomor ini sudah terdaftar.'
@@ -31,9 +29,74 @@ class SellerService
         }
 
         $data['phone'] = $cleanPhone;
+        $data['assigned_to_user_id'] = Assignment::resolveInitialUserId(
+            Auth::user(),
+            $data['assigned_to_user_id'] ?? null
+        );
 
-        // 3. Persist to mapping
         return Seller::create($data);
+    }
+
+    /**
+     * Update an existing seller profile and assignee configuration.
+     *
+     * @param Seller $seller
+     * @param array  $data
+     * @return Seller
+     * @throws ValidationException
+     */
+    public function updateSeller(Seller $seller, array $data): Seller
+    {
+        $cleanPhone = $this->formatPhone($data['phone'] ?? '');
+
+        if (Seller::where('phone', $cleanPhone)->where('id', '!=', $seller->id)->exists()) {
+            throw ValidationException::withMessages([
+                'phone' => 'Nomor ini sudah terdaftar.'
+            ]);
+        }
+
+        $hasAssigneeUpdate = array_key_exists('assigned_to_user_id', $data);
+        $assignedUserId = $hasAssigneeUpdate
+            ? ($data['assigned_to_user_id'] ?: null)
+            : $seller->assigned_to_user_id;
+        $assignedRoleId = array_key_exists('assigned_to_role_id', $data)
+            ? ($data['assigned_to_role_id'] ?: null)
+            : $seller->assigned_to_role_id;
+
+        $seller->update([
+            'name'                => $data['name'],
+            'phone'               => $cleanPhone,
+            'email'               => $data['email'] ?? null,
+            'source'              => $data['source'],
+            'notes'               => $data['notes'] ?? null,
+            'assigned_to_user_id' => $assignedUserId,
+            'assigned_to_role_id' => $assignedRoleId,
+        ]);
+
+        return $seller->fresh();
+    }
+
+    /**
+     * Update seller inline notes from detail view.
+     */
+    public function updateNotes(Seller $seller, ?string $notes): Seller
+    {
+        $seller->update(['notes' => $notes]);
+
+        return $seller;
+    }
+
+    /**
+     * Normalize WhatsApp phone string to canonical digits starting with 628.
+     */
+    private function formatPhone(?string $phone): string
+    {
+        $cleanPhone = preg_replace('/[^0-9]/', '', $phone ?? '');
+        if (str_starts_with($cleanPhone, '08')) {
+            return '628' . substr($cleanPhone, 2);
+        }
+
+        return $cleanPhone;
     }
 
     /**
@@ -69,6 +132,12 @@ class SellerService
             'status'                  => 'available',
             'visibility'              => 'draft',
             'currency'                => 'IDR',
+            'assigned_to_user_id'     => Assignment::resolveInitialUserId(
+                Auth::user(),
+                $data['assigned_to_user_id'] ?? null,
+                $seller->assigned_to_user_id
+            ),
+            'assigned_to_role_id'     => $data['assigned_to_role_id'] ?? $seller->assigned_to_role_id,
         ]);
     }
 

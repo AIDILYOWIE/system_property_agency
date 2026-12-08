@@ -15,6 +15,7 @@ import { Input } from "@/Components/ui/input";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/format";
 import { useAccess } from "@/lib/access";
+import AssigneeBadge from "@/Components/AssigneeBadge";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -92,6 +93,7 @@ function InventoryMobileCard({ prop }: { prop: PropertyData }) {
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-canvas text-text-secondary border border-border-base">
                                 {prop.category}
                             </span>
+                            <AssigneeBadge assignee={prop.assignee} variant="table" />
                         </div>
                     </div>
                 </div>

@@ -7,6 +7,7 @@ use App\Http\Requests\Client\UpdateClientRequest;
 use App\Models\Client;
 use App\Models\Inquiry;
 use App\Service\ClientService;
+use App\Support\Assignment;
 use Exception;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -23,7 +24,10 @@ class ClientController extends Controller
     public function create(ClientService $service)
     {
         $properties = $service->getAvailableProperties();
-        return Inertia::render('Customer/AddCustomer', ['properties' => $properties]);
+        return Inertia::render('Customer/AddCustomer', [
+            'properties'      => $properties,
+            'assigneeOptions' => Assignment::activeUsers(),
+        ]);
     }
 
     public function show($id, ClientService $service)
@@ -43,8 +47,9 @@ class ClientController extends Controller
         $properties = $service->getAvailableProperties();
 
         return Inertia::render('Customer/EditCustomer', [
-            'customer' => $customer,
-            'properties' => $properties
+            'customer'        => $customer,
+            'properties'      => $properties,
+            'assigneeOptions' => Assignment::activeUsers(),
         ]);
     }
 

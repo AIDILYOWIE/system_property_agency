@@ -6,7 +6,9 @@ use App\Models\Client;
 use App\Models\Inquiry;
 use App\Models\Property;
 use App\Models\CustomerActivity;
+use App\Support\Assignment;
 use Exception;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -23,7 +25,7 @@ class ClientService
 
     public function getAllCustomers()
     {
-        return Client::with(['inquiries.property'])->orderBy('last_active_at', 'desc')->get()->map(function ($client) {
+        return Client::with(['inquiries.property', 'assignedUser:id,name'])->orderBy('last_active_at', 'desc')->get()->map(function ($client) {
             $statusWeight = [
                 'lost' => -1,
                 'new_lead' => 0,
@@ -49,6 +51,8 @@ class ClientService
                 'interested_property' => $property ? $property->title : null,
                 'source' => $client->source,
                 'notes' => $client->notes,
+                'assigned_to_user_id' => $client->assigned_to_user_id,
+                'assignee' => Assignment::formatUser($client->assignedUser),
                 'created_at' => $client->created_at->toIso8601String(),
                 'last_contacted' => $client->last_active_at ? $client->last_active_at->toIso8601String() : null,
             ];
@@ -65,7 +69,13 @@ class ClientService
                 $phone = '628' . substr($phone, 1);
             }
 
-            // 2. Check Client
+            // 2. Check Client & resolve PIC assignee (US 5.3 Part 1)
+            $assignedUserId = Assignment::resolveInitialUserId(
+                Auth::user(),
+                $data['assigned_to_user_id'] ?? null
+            );
+            $assignedRoleId = $data['assigned_to_role_id'] ?? null;
+
             $client = Client::where('phone', $phone)->first();
 
             if (!$client) {
@@ -76,6 +86,8 @@ class ClientService
                     'source' => $data['source'],
                     'notes' => $data['note'] ?? null,
                     'last_active_at' => now(),
+                    'assigned_to_user_id' => $assignedUserId,
+                    'assigned_to_role_id' => $assignedRoleId,
                 ]);
 
                 CustomerActivity::create([
@@ -85,12 +97,14 @@ class ClientService
                     'new_values' => ['title' => 'Lead masuk dari ' . ucwords(str_replace('-', ' ', $client->source))]
                 ]);
             } else {
-                $client->update([
-                    'last_active_at' => now(),
-                ]);
+                $updates = ['last_active_at' => now()];
                 if (!empty($data['note'])) {
-                    $client->update(['notes' => $client->notes ? $client->notes . "\n" . $data['note'] : $data['note']]);
+                    $updates['notes'] = $client->notes ? $client->notes . "\n" . $data['note'] : $data['note'];
                 }
+                if (!empty($data['assigned_to_user_id']) || ($client->assigned_to_user_id === null && $assignedUserId !== null)) {
+                    $updates['assigned_to_user_id'] = $assignedUserId;
+                }
+                $client->update($updates);
             }
 
             // 3. Process Property Interests
@@ -108,7 +122,9 @@ class ClientService
                     Inquiry::create([
                         'customer_id' => $client->id,
                         'property_id' => $propertyId,
-                        'pipeline_status' => 'new_lead'
+                        'pipeline_status' => 'new_lead',
+                        'assigned_to_user_id' => $client->assigned_to_user_id,
+                        'assigned_to_role_id' => $client->assigned_to_role_id,
                     ]);
                 }
             }
@@ -117,7 +133,9 @@ class ClientService
                 Inquiry::create([
                     'customer_id' => $client->id,
                     'property_id' => null,
-                    'pipeline_status' => 'new_lead'
+                    'pipeline_status' => 'new_lead',
+                    'assigned_to_user_id' => $client->assigned_to_user_id,
+                    'assigned_to_role_id' => $client->assigned_to_role_id,
                 ]);
             }
 
@@ -127,7 +145,7 @@ class ClientService
 
     public function getCustomerDetail($id)
     {
-        $client = Client::with(['inquiries.property', 'inquiries.property.mainImage'])->findOrFail($id);
+        $client = Client::with(['inquiries.property', 'inquiries.property.mainImage', 'assignedUser:id,name'])->findOrFail($id);
 
         $statusWeight = [
             'lost' => -1,
@@ -189,6 +207,8 @@ class ClientService
             'utm_source' => $client->utm_source,
             'utm_medium' => $client->utm_medium,
             'referrer' => $client->referrer,
+            'assigned_to_user_id' => $client->assigned_to_user_id,
+            'assignee' => Assignment::formatUser($client->assignedUser),
             'created_at' => $client->created_at->toIso8601String(),
             'last_contacted' => $client->last_active_at ? $client->last_active_at->toIso8601String() : null,
             'properties' => $properties,
@@ -252,13 +272,30 @@ class ClientService
 
             // 2. Update Client Details
             $oldData = $client->only(['full_name', 'phone', 'email', 'source']);
+            $hasAssigneeUpdate = array_key_exists('assigned_to_user_id', $data);
+            $assignedUserId = $hasAssigneeUpdate
+                ? ($data['assigned_to_user_id'] ?: null)
+                : $client->assigned_to_user_id;
+            $assignedRoleId = array_key_exists('assigned_to_role_id', $data)
+                ? ($data['assigned_to_role_id'] ?: null)
+                : $client->assigned_to_role_id;
+
             $client->update([
                 'full_name' => $data['fullName'],
                 'phone' => $phone,
                 'email' => $data['email'] ?? null,
                 'source' => $data['source'],
                 'notes' => $data['note'] ?? null,
+                'assigned_to_user_id' => $assignedUserId,
+                'assigned_to_role_id' => $assignedRoleId,
             ]);
+
+            if ($hasAssigneeUpdate) {
+                $client->inquiries()->update([
+                    'assigned_to_user_id' => $assignedUserId,
+                    'assigned_to_role_id' => $assignedRoleId,
+                ]);
+            }
 
             $changedFields = [];
             if ($oldData['full_name'] !== $client->full_name) $changedFields[] = 'nama';
@@ -309,7 +346,9 @@ class ClientService
                         $newInq = Inquiry::create([
                             'customer_id' => $client->id,
                             'property_id' => $propertyId,
-                            'pipeline_status' => 'new_lead'
+                            'pipeline_status' => 'new_lead',
+                            'assigned_to_user_id' => $assignedUserId,
+                            'assigned_to_role_id' => $assignedRoleId,
                         ]);
                         $prop = Property::find($propertyId);
                         if ($prop) {
@@ -329,7 +368,9 @@ class ClientService
                     Inquiry::create([
                         'customer_id' => $client->id,
                         'property_id' => null,
-                        'pipeline_status' => 'new_lead'
+                        'pipeline_status' => 'new_lead',
+                        'assigned_to_user_id' => $assignedUserId,
+                        'assigned_to_role_id' => $assignedRoleId,
                     ]);
                 }
             }

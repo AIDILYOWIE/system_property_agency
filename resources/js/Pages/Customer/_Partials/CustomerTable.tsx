@@ -14,6 +14,7 @@ import {
 } from "./CustomerColumn";
 import { Input } from "@/Components/ui/input";
 import { useAccess } from "@/lib/access";
+import AssigneeBadge from "@/Components/AssigneeBadge";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -69,6 +70,7 @@ const CustomerMobileCard = memo(function CustomerMobileCard({
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                             <PipelineStatusBadge status={customer.pipeline_status} />
                             <CustomerTypeBadge type={customer.customer_type} />
+                            <AssigneeBadge assignee={customer.assignee} variant="table" />
                         </div>
                     </div>
                 </div>

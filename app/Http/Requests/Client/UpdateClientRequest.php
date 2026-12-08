@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Client;
 
+use App\Models\Client;
+use App\Support\Assignment;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateClientRequest extends FormRequest
@@ -38,6 +40,7 @@ class UpdateClientRequest extends FormRequest
     public function rules(): array
     {
         $clientId = $this->route('id');
+        $currentAssigneeId = $clientId ? Client::whereKey($clientId)->value('assigned_to_user_id') : null;
 
         return [
             'fullName' => 'required|string|max:255',
@@ -47,6 +50,8 @@ class UpdateClientRequest extends FormRequest
             'note' => 'nullable|string',
             'property_ids' => 'required|array|min:1',
             'property_ids.*' => 'required|uuid|exists:properties,id',
+            'assigned_to_user_id' => Assignment::activeUserRule($currentAssigneeId),
+            'assigned_to_role_id' => Assignment::roleRule(),
         ];
     }
 

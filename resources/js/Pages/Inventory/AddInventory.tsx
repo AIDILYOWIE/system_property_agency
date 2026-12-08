@@ -1,6 +1,7 @@
 "use client";
 
 import ResourceLayout, { type ResourceAction } from "@/Layouts/ResourceLayout";
+import type { AssigneeOption } from "@/types";
 import InventoryForm from "./Partials/InventoryForm";
 
 const ADD_INVENTORY_ACTIONS: ResourceAction[] = [
@@ -21,14 +22,26 @@ const ADD_INVENTORY_ACTIONS: ResourceAction[] = [
     },
 ];
 
-export default function AddInventory({ facilitiesMaster, seller_id }: { facilitiesMaster: any[]; seller_id?: string }) {
+export default function AddInventory({
+    facilitiesMaster,
+    seller_id,
+    assigneeOptions = [],
+}: {
+    facilitiesMaster: any[];
+    seller_id?: string;
+    assigneeOptions?: AssigneeOption[];
+}) {
     return (
         <ResourceLayout
             pageTitle="Add New Property"
             pageDescription="Fill in the details to list a new property in your inventory."
             actions={ADD_INVENTORY_ACTIONS}
         >
-            <InventoryForm facilitiesMaster={facilitiesMaster} sellerId={seller_id} />
+            <InventoryForm
+                facilitiesMaster={facilitiesMaster}
+                sellerId={seller_id}
+                assigneeOptions={assigneeOptions}
+            />
         </ResourceLayout>
     );
 }

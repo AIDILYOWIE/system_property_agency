@@ -14,6 +14,7 @@ import {
 } from "./SellerColumn";
 import { Input } from "@/Components/ui/input";
 import { useAccess } from "@/lib/access";
+import AssigneeBadge from "@/Components/AssigneeBadge";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -67,6 +68,7 @@ const SellerMobileCard = memo(function SellerMobileCard({
                                 totalCount={totalProperties}
                             />
                             <SellerSourceBadge source={seller.source} />
+                            <AssigneeBadge assignee={seller.assigned_user} variant="table" />
                         </div>
                     </div>
                 </div>

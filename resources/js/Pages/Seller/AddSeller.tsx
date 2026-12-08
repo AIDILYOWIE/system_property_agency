@@ -1,5 +1,6 @@
 import ResourceLayout, { type ResourceAction } from "@/Layouts/ResourceLayout";
 import { Head } from "@inertiajs/react";
+import type { AssigneeOption } from "@/types";
 import SellerForm from "./Partials/SellerForm";
 
 const ADD_SELLER_ACTIONS: ResourceAction[] = [
@@ -10,7 +11,11 @@ const ADD_SELLER_ACTIONS: ResourceAction[] = [
     },
 ];
 
-export default function AddSeller() {
+export default function AddSeller({
+    assigneeOptions = [],
+}: {
+    assigneeOptions?: AssigneeOption[];
+}) {
     return (
         <ResourceLayout
             pageTitle="Add Property Seller"
@@ -18,7 +23,7 @@ export default function AddSeller() {
             actions={ADD_SELLER_ACTIONS}
         >
             <Head title="Add Seller" />
-            <SellerForm formId="seller-form" />
+            <SellerForm formId="seller-form" assigneeOptions={assigneeOptions} />
         </ResourceLayout>
     );
 }

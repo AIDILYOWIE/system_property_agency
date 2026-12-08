@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasAssignment;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Client extends Model
 {
-    use HasUuids;
+    use HasAssignment, HasUuids;
 
     protected $table = 'customers';
 
@@ -23,6 +24,8 @@ class Client extends Model
         'last_active_at',
         'utm_medium',
         'referrer',
+        'assigned_to_user_id',
+        'assigned_to_role_id',
     ];
 
     protected $casts = [

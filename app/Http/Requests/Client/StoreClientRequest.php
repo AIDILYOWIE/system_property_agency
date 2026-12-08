@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Client;
 
+use App\Support\Assignment;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -48,6 +49,8 @@ class StoreClientRequest extends FormRequest
             'note' => 'nullable|string',
             'property_ids' => 'required|array|min:1',
             'property_ids.*' => 'required|uuid|exists:properties,id',
+            'assigned_to_user_id' => Assignment::activeUserRule(),
+            'assigned_to_role_id' => Assignment::roleRule(),
         ];
     }
 

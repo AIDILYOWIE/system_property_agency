@@ -4,6 +4,9 @@ namespace App\Service;
 
 use App\Models\Property;
 use App\Models\PropertyRental;
+use App\Models\Seller;
+use App\Support\Assignment;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -31,7 +34,7 @@ class PropertyService
      */
     public function getAllProperties(array $params)
     {
-        $query = Property::query()->with(['mainImage', 'rentalDetail']);
+        $query = Property::query()->with(['mainImage', 'rentalDetail', 'assignedUser:id,name']);
 
         $this->applySearchAndFilters($query, $params);
         $this->applySorting($query, $params);
@@ -118,7 +121,9 @@ class PropertyService
      */
     public function getPropertyDetails($id): Property
     {
-        return Property::with(['images', 'inquiries.customer', 'facilities', 'rentalDetail'])->withCount('inquiries')->findOrFail($id);
+        return Property::with(['images', 'inquiries.customer', 'inquiries.assignedUser:id,name', 'facilities', 'rentalDetail', 'assignedUser:id,name'])
+            ->withCount('inquiries')
+            ->findOrFail($id);
     }
 
     /**
@@ -151,12 +156,27 @@ class PropertyService
                 $data['published_at'] = now();
             }
 
-            // Assign seller specific pipeline status if seller_id is present
-            if (isset($data['seller_id'])) {
+            // Assign seller specific pipeline status & inherit PIC if seller_id is present (US 5.3 Rule 2)
+            $inheritedUserId = null;
+            if (!empty($data['seller_id'])) {
                 $data['seller_pipeline_status'] = isset($data['action_type']) && $data['action_type'] === 'publish'
                     ? 'listed'
                     : 'incoming';
+
+                $seller = Seller::select(['id', 'assigned_to_user_id', 'assigned_to_role_id'])
+                    ->find($data['seller_id']);
+                $inheritedUserId = $seller?->assigned_to_user_id;
+
+                if (empty($data['assigned_to_role_id']) && $seller?->assigned_to_role_id) {
+                    $data['assigned_to_role_id'] = $seller->assigned_to_role_id;
+                }
             }
+
+            $data['assigned_to_user_id'] = Assignment::resolveInitialUserId(
+                Auth::user(),
+                $data['assigned_to_user_id'] ?? null,
+                $inheritedUserId
+            );
 
             // Create property
             $property = Property::create($data);

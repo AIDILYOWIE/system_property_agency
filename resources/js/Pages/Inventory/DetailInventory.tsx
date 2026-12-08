@@ -28,6 +28,8 @@ import { PropertyGallery } from "./Partials/PropertyGallery";
 import { PropertyHeaderActions } from "./Partials/PropertyHeaderActions";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/Components/ui/breadcrumb";
 import { CustomerColumns, type CustomerData } from "@/Pages/Customer/_Partials/CustomerColumn";
+import AssigneeBadge from "@/Components/AssigneeBadge";
+import type { AssigneeInfo } from "@/types";
 
 
 
@@ -45,6 +47,8 @@ interface DetailInventoryProps {
         status: string;
         visibility: string;
         listing_type_raw: string;
+        assigned_to_user_id?: string | null;
+        assignee?: AssigneeInfo | null;
         rental?: {
             rent_period: "monthly" | "yearly";
             rent_period_label: string;
@@ -499,19 +503,22 @@ export default function DetailInventory({ property }: DetailInventoryProps) {
                 }
             >
                 <div>
-                    <Breadcrumb className="mb-4">
-                        <BreadcrumbList>
-                            <BreadcrumbItem>
-                                <BreadcrumbLink render={<Link href="/inventory" />}>
-                                    Inventory
-                                </BreadcrumbLink>
-                            </BreadcrumbItem>
-                            <BreadcrumbSeparator />
-                            <BreadcrumbItem>
-                                <BreadcrumbPage>Detail Property</BreadcrumbPage>
-                            </BreadcrumbItem>
-                        </BreadcrumbList>
-                    </Breadcrumb>
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                        <Breadcrumb>
+                            <BreadcrumbList>
+                                <BreadcrumbItem>
+                                    <BreadcrumbLink render={<Link href="/inventory" />}>
+                                        Inventory
+                                    </BreadcrumbLink>
+                                </BreadcrumbItem>
+                                <BreadcrumbSeparator />
+                                <BreadcrumbItem>
+                                    <BreadcrumbPage>Detail Property</BreadcrumbPage>
+                                </BreadcrumbItem>
+                            </BreadcrumbList>
+                        </Breadcrumb>
+                        <AssigneeBadge assignee={property.assignee} />
+                    </div>
 
                     {/* Stale Property Alert Banner */}
                     {isStale && (

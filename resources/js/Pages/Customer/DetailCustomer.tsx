@@ -40,6 +40,8 @@ import PropertyInterestCard, { type PropertyInterestItem } from "@/Components/Pr
 import PropertyPickerModal from "./_Partials/PropertyPickerModal";
 import WAPopupModal from "./_Partials/WAPopupModal";
 import { type InventoryProperty } from "./_Partials/PropertyInterestRepeater";
+import AssigneeBadge from "@/Components/AssigneeBadge";
+import type { AssigneeInfo } from "@/types";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -66,6 +68,8 @@ interface Customer {
     utm_source?: string | null;
     utm_medium?: string | null;
     referrer?: string | null;
+    assigned_to_user_id?: string | null;
+    assignee?: AssigneeInfo | null;
     notes: string;
     created_at: string;
     last_contacted?: string;
@@ -204,6 +208,7 @@ const CustomerProfileCard = memo(function CustomerProfileCard({
                             {typeConfig.icon}
                             {typeConfig.label}
                         </span>
+                        <AssigneeBadge assignee={customer.assignee} />
                     </div>
 
                     {/* Contact row */}

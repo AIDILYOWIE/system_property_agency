@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { Link, useForm } from "@inertiajs/react";
+import { Link, useForm, usePage } from "@inertiajs/react";
+import AssigneeSelectField, { getInitialAssigneeId } from "@/Components/AssigneeSelectField";
+import type { AssigneeInfo, AssigneeOption, PageProps } from "@/types";
 import {
     Info,
     Tag,
@@ -64,6 +66,7 @@ export interface FormState {
     source: Source;
     note: string;
     property_ids: string[];
+    assigned_to_user_id: string;
 }
 
 // ─── Source options ────────────────────────────────────────────────────────────
@@ -85,6 +88,8 @@ export default function CustomerForm({
     customerId,
     properties = [],
     customerProperties = [],
+    assigneeOptions = [],
+    currentAssignee = null,
 }: {
     initialData?: Partial<FormState>;
     isEdit?: boolean;
@@ -92,7 +97,12 @@ export default function CustomerForm({
     customerId?: string;
     properties?: PropertyItem[];
     customerProperties?: any[];
+    assigneeOptions?: AssigneeOption[];
+    currentAssignee?: AssigneeInfo | null;
 }) {
+    const { auth } = usePage<PageProps>().props;
+    const isAssignedOnly = !auth?.user?.is_super_admin && auth?.user?.data_scope === "assigned_only";
+
     const { data: form, setData: setForm, post, put, processing, errors } = useForm<FormState>({
         fullName: initialData?.fullName ?? "",
         phone: initialData?.phone ?? "",
@@ -100,6 +110,7 @@ export default function CustomerForm({
         source: initialData?.source ?? "",
         note: initialData?.note ?? "",
         property_ids: initialData?.property_ids ?? [],
+        assigned_to_user_id: getInitialAssigneeId(initialData?.assigned_to_user_id, isEdit, auth?.user),
     });
 
     const [pickerOpen, setPickerOpen] = useState(false);
@@ -404,6 +415,16 @@ export default function CustomerForm({
                                         </FieldDescription>
                                     )}
                                 </Field>
+
+                                <AssigneeSelectField
+                                    value={form.assigned_to_user_id}
+                                    onChange={(val) => set("assigned_to_user_id", val)}
+                                    options={assigneeOptions}
+                                    currentAssignee={currentAssignee}
+                                    error={errors.assigned_to_user_id}
+                                    isAssignedOnly={isAssignedOnly}
+                                    isEdit={isEdit}
+                                />
 
                                 {/* Notes */}
                                 <Field>

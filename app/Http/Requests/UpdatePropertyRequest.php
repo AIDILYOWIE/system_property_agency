@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Property;
+use App\Support\Assignment;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdatePropertyRequest extends FormRequest
@@ -22,6 +24,7 @@ class UpdatePropertyRequest extends FormRequest
     public function rules(): array
     {
         $propertyId = $this->route('id');
+        $currentAssigneeId = $propertyId ? Property::whereKey($propertyId)->value('assigned_to_user_id') : null;
 
         return [
             'action_type' => 'nullable|in:draft,publish',
@@ -51,6 +54,8 @@ class UpdatePropertyRequest extends FormRequest
             'social_media_2' => 'nullable|url|max:255',
             'facilities' => 'nullable|array',
             'facilities.*' => 'exists:facilities,id',
+            'assigned_to_user_id' => Assignment::activeUserRule($currentAssigneeId),
+            'assigned_to_role_id' => Assignment::roleRule(),
 
             // ── Rental-specific fields (only required when listing_type = rent) ──
             'rent_period'        => ['required_if:listing_type,rent', 'nullable', 'in:monthly,yearly'],

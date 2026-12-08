@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Http\Requests\StorePropertyRequest;
 use App\Http\Requests\UpdatePropertyRequest;
 use App\Service\PropertyService;
+use App\Support\Assignment;
 use Inertia\Inertia;
 use App\Http\Resources\PropertyDetailResource;
 use App\Http\Resources\PropertyResource;
@@ -49,7 +50,8 @@ class PropertyController extends Controller
     {
         return Inertia::render('Inventory/AddInventory', [
             'facilitiesMaster' => Facility::all(),
-            'seller_id' => $request->get('seller_id')
+            'seller_id'        => $request->get('seller_id'),
+            'assigneeOptions'  => Assignment::activeUsers(),
         ]);
     }
 
@@ -86,8 +88,9 @@ class PropertyController extends Controller
         $property = $this->propertyService->getPropertyDetails($id);
 
         return Inertia::render('Inventory/EditInventory', [
-            'property' => (new PropertyDetailResource($property))->resolve(),
-            'facilitiesMaster' => Facility::all()
+            'property'         => (new PropertyDetailResource($property))->resolve(),
+            'facilitiesMaster' => Facility::all(),
+            'assigneeOptions'  => Assignment::activeUsers(),
         ]);
     }
 

@@ -1,7 +1,9 @@
 "use client";
 
-import React from "react";
-import { Link, useForm } from "@inertiajs/react";
+import React, { useMemo } from "react";
+import { Link, useForm, usePage } from "@inertiajs/react";
+import AssigneeSelectField, { getInitialAssigneeId } from "@/Components/AssigneeSelectField";
+import type { AssigneeInfo, AssigneeOption, PageProps } from "@/types";
 import {
     Info,
     Tag,
@@ -51,26 +53,42 @@ export interface SellerFormState {
     email: string;
     source: string;
     notes: string;
+    assigned_to_user_id: string;
 }
 
 export default function SellerForm({
     formId = "seller-form",
     initialData,
     isEdit = false,
-    sellerId
+    sellerId,
+    assigneeOptions = [],
+    currentAssignee = null,
 }: {
     formId?: string;
     initialData?: Partial<SellerFormState>;
     isEdit?: boolean;
     sellerId?: string;
+    assigneeOptions?: AssigneeOption[];
+    currentAssignee?: AssigneeInfo | null;
 }) {
+    const { auth } = usePage<PageProps>().props;
+    const isAssignedOnly = !auth?.user?.is_super_admin && auth?.user?.data_scope === "assigned_only";
+
     const { data: form, setData: setForm, post, put, processing, errors } = useForm<SellerFormState>({
         name: initialData?.name ?? "",
         phone: initialData?.phone ?? "",
         email: initialData?.email ?? "",
         source: initialData?.source ?? "",
         notes: initialData?.notes ?? "",
+        assigned_to_user_id: getInitialAssigneeId(initialData?.assigned_to_user_id, isEdit, auth?.user),
     });
+
+    const sourceItems = useMemo(() => {
+        if (!form.source || SOURCE_OPTIONS.some((opt) => opt.value === form.source)) {
+            return SOURCE_OPTIONS;
+        }
+        return [...SOURCE_OPTIONS, { label: form.source, value: form.source }];
+    }, [form.source]);
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -95,14 +113,28 @@ export default function SellerForm({
             <Breadcrumb>
                 <BreadcrumbList>
                     <BreadcrumbItem>
-                        <BreadcrumbLink render={<Link href="#" onClick={(e) => { e.preventDefault(); window.history.back(); }} />}>
+                        <BreadcrumbLink render={<Link href={route("seller.index")} />}>
                             All Seller
                         </BreadcrumbLink>
                     </BreadcrumbItem>
                     <BreadcrumbSeparator />
-                    <BreadcrumbItem>
-                        <BreadcrumbPage>{isEdit ? "Edit Property Seller" : "Add Property Seller"}</BreadcrumbPage>
-                    </BreadcrumbItem>
+                    {isEdit && sellerId ? (
+                        <>
+                            <BreadcrumbItem>
+                                <BreadcrumbLink render={<Link href={route("seller.show", { seller: sellerId })} />}>
+                                    Detail Seller
+                                </BreadcrumbLink>
+                            </BreadcrumbItem>
+                            <BreadcrumbSeparator />
+                            <BreadcrumbItem>
+                                <BreadcrumbPage>Edit Property Seller</BreadcrumbPage>
+                            </BreadcrumbItem>
+                        </>
+                    ) : (
+                        <BreadcrumbItem>
+                            <BreadcrumbPage>Add Property Seller</BreadcrumbPage>
+                        </BreadcrumbItem>
+                    )}
                 </BreadcrumbList>
             </Breadcrumb>
 
@@ -166,7 +198,7 @@ export default function SellerForm({
                                 </Field>
 
                                 {/* Email */}
-                                <Field>
+                                <Field data-invalid={!!errors.email}>
                                     <FieldLabel htmlFor="email">
                                         Email Address
                                         <span className="ml-1.5 text-[10px] font-normal text-text-muted normal-case tracking-normal">
@@ -206,15 +238,16 @@ export default function SellerForm({
                                     </FieldLabel>
                                     <Select
                                         id="source"
+                                        items={sourceItems}
                                         value={form.source}
-                                        onValueChange={(val) => setForm("source", val as string)}
+                                        onValueChange={(val) => val && setForm("source", val as string)}
                                     >
                                         <SelectTrigger className={cn("!bg-canvas", errors.source && "!border-error-base")}>
                                             <SelectValue placeholder="Pilih Sumber..." />
                                         </SelectTrigger>
                                         <SelectContent className="font-sans">
                                             <SelectGroup>
-                                                {SOURCE_OPTIONS.map((item) => (
+                                                {sourceItems.map((item) => (
                                                     <SelectItem
                                                         key={item.value}
                                                         value={item.value}
@@ -232,8 +265,18 @@ export default function SellerForm({
                                     )}
                                 </Field>
 
+                                <AssigneeSelectField
+                                    value={form.assigned_to_user_id}
+                                    onChange={(val) => setForm("assigned_to_user_id", val)}
+                                    options={assigneeOptions}
+                                    currentAssignee={currentAssignee}
+                                    error={errors.assigned_to_user_id}
+                                    isAssignedOnly={isAssignedOnly}
+                                    isEdit={isEdit}
+                                />
+
                                 {/* Notes */}
-                                <Field>
+                                <Field data-invalid={!!errors.notes}>
                                     <FieldLabel htmlFor="notes">
                                         Initial Notes
                                         <span className="ml-1.5 text-[10px] font-normal text-text-muted normal-case tracking-normal">
@@ -248,6 +291,11 @@ export default function SellerForm({
                                         onChange={(e) => setForm("notes", e.target.value)}
                                         placeholder="e.g. Pemilik minta jual cepat..."
                                     />
+                                    {errors.notes && (
+                                        <FieldDescription className="text-error-base">
+                                            {errors.notes}
+                                        </FieldDescription>
+                                    )}
                                 </Field>
                             </div>
                         </SectionCard>

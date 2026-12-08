@@ -57,9 +57,13 @@ class PublicLeadService
     public function captureLead(array $validated): Inquiry
     {
         return DB::transaction(function () use ($validated): Inquiry {
-            $client = $this->upsertClient($validated);
+            $property = Property::published()
+                ->select(['id', 'title', 'assigned_to_user_id', 'assigned_to_role_id'])
+                ->find((string) $validated['property_id']);
 
-            return $this->upsertInquiry($client, (string) $validated['property_id']);
+            $client = $this->upsertClient($validated, $property);
+
+            return $this->upsertInquiry($client, (string) $validated['property_id'], $property);
         });
     }
 
@@ -68,7 +72,7 @@ class PublicLeadService
      *
      * @param  array<string, mixed>  $validated
      */
-    private function upsertClient(array $validated): Client
+    private function upsertClient(array $validated, ?Property $property): Client
     {
         $phone = $this->normalizePhone((string) $validated['phone']);
         $channelSource = $this->resolveChannelSource($validated['source'] ?? null);
@@ -78,11 +82,13 @@ class PublicLeadService
 
         if (! $client) {
             $client = Client::create([
-                'full_name'      => trim((string) $validated['fullName']),
-                'phone'          => $phone,
-                'email'          => $validated['email'] ?? null,
-                'source'         => $channelSource,
-                'last_active_at' => now(),
+                'full_name'           => trim((string) $validated['fullName']),
+                'phone'               => $phone,
+                'email'               => $validated['email'] ?? null,
+                'source'              => $channelSource,
+                'last_active_at'      => now(),
+                'assigned_to_user_id' => $property?->assigned_to_user_id,
+                'assigned_to_role_id' => $property?->assigned_to_role_id,
                 ...$attribution,
             ]);
 
@@ -114,7 +120,7 @@ class PublicLeadService
     /**
      * Create a new property inquiry or touch an existing one without re-sending email alerts.
      */
-    private function upsertInquiry(Client $client, string $propertyId): Inquiry
+    private function upsertInquiry(Client $client, string $propertyId, ?Property $property): Inquiry
     {
         $inquiry = Inquiry::where('customer_id', $client->id)
             ->where('property_id', $propertyId)
@@ -128,12 +134,13 @@ class PublicLeadService
         }
 
         $inquiry = Inquiry::create([
-            'customer_id'     => $client->id,
-            'property_id'     => $propertyId,
-            'pipeline_status' => 'new_lead',
+            'customer_id'         => $client->id,
+            'property_id'         => $propertyId,
+            'pipeline_status'     => 'new_lead',
+            'assigned_to_user_id' => $property?->assigned_to_user_id ?? $client->assigned_to_user_id,
+            'assigned_to_role_id' => $property?->assigned_to_role_id ?? $client->assigned_to_role_id,
         ]);
 
-        $property = Property::published()->select(['id', 'title'])->find($propertyId);
         if ($property) {
             CustomerActivity::create([
                 'customer_id' => $client->id,

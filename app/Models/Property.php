@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasAssignment;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Property extends Model
 {
-    use HasUuids;
+    use HasAssignment, HasUuids;
 
     /**
      * Scope query strictly to publicly visible listings (US 1.5).
@@ -46,7 +47,9 @@ class Property extends Model
         'marketing_start_date',
         'social_media_1',
         'social_media_2',
-        'sold_at'
+        'sold_at',
+        'assigned_to_user_id',
+        'assigned_to_role_id',
     ];
 
     protected $casts = [

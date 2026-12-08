@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use App\Models\Seller;
 use App\Service\SellerService;
+use App\Support\Assignment;
 
 class SellerController extends Controller
 {
@@ -22,7 +23,7 @@ class SellerController extends Controller
 
     public function index()
     {
-        $sellers = Seller::withCount([
+        $sellers = Seller::with('assignedUser:id,name')->withCount([
             'properties',
             'properties as active_properties_count' => function ($query) {
                 $query->where(function ($subQuery) {
@@ -39,7 +40,9 @@ class SellerController extends Controller
 
     public function create()
     {
-        return Inertia::render('Seller/AddSeller');
+        return Inertia::render('Seller/AddSeller', [
+            'assigneeOptions' => Assignment::activeUsers(),
+        ]);
     }
 
     public function store(SellerRequest $request)
@@ -58,14 +61,56 @@ class SellerController extends Controller
     // Placeholder for US 4.3 (Seller Detail) — loads seller + their properties
     public function show(Seller $seller)
     {
-        $seller->load(['properties.images' => function ($query) {
-            $query->where('is_main_thumbnail', true);
-        }]);
+        $seller->load([
+            'assignedUser:id,name',
+            'properties.images' => function ($query) {
+                $query->where('is_main_thumbnail', true);
+            },
+        ]);
 
         return Inertia::render('Seller/DetailSeller', [
             'seller'     => $seller,
             'properties' => $seller->properties,
         ]);
+    }
+
+    /**
+     * Render the Edit Seller form pre-populated with seller data and active assignees.
+     */
+    public function edit(Seller $seller)
+    {
+        $seller->load('assignedUser:id,name');
+
+        return Inertia::render('Seller/EditSeller', [
+            'seller'          => $seller,
+            'assigneeOptions' => Assignment::activeUsers(),
+        ]);
+    }
+
+    /**
+     * Update an existing seller's profile and PIC assignee.
+     */
+    public function update(SellerRequest $request, Seller $seller)
+    {
+        $this->sellerService->updateSeller($seller, $request->validated());
+
+        return redirect()->route('seller.show', $seller->id)
+            ->with('success', 'Profil seller berhasil diperbarui.');
+    }
+
+    /**
+     * Update inline notes from Seller Detail page.
+     */
+    public function updateNotes(Request $request, Seller $seller)
+    {
+        $validated = $request->validate([
+            'notes' => 'nullable|string',
+        ]);
+
+        $this->sellerService->updateNotes($seller, $validated['notes'] ?? null);
+
+        return redirect()->route('seller.show', $seller->id)
+            ->with('success', 'Catatan seller berhasil diperbarui.');
     }
 
     /**

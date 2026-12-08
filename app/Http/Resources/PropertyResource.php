@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Support\Assignment;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Storage;
@@ -44,6 +45,8 @@ class PropertyResource extends JsonResource
             'visibility'   => $this->visibility,
             'leads'        => $this->inquiries_count ?? 0,
             'days_on_market' => $this->days_on_market,
+            'assigned_to_user_id' => $this->assigned_to_user_id,
+            'assignee'     => Assignment::formatUser($this->assignedUser),
             'thumbnail'    => $this->cloneValueOrUrl($this->mainImage),
             'missing_publish_requirements' => $missingRequirements,
             // Exposed for Inventory card display — only present for rent listings

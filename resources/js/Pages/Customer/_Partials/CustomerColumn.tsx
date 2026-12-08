@@ -19,6 +19,8 @@ import {
 import { Button } from "@/Components/ui/button"
 import { router } from "@inertiajs/react"
 import { Can, useAccess } from "@/lib/access"
+import AssigneeBadge from "@/Components/AssigneeBadge"
+import type { AssigneeInfo } from "@/types"
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -45,6 +47,8 @@ export type CustomerData = {
     interested_property?: string
     source: string
     notes?: string
+    assigned_to_user_id?: string | null
+    assignee?: AssigneeInfo | null
     created_at: string
     last_contacted?: string
 }
@@ -315,6 +319,20 @@ export const CustomerColumns = columnHelper.columns([
                 </span>
             </div>
         ),
+    }),
+
+    // ── PIC / Assignee ────────────────────────────────────────────────────────
+    columnHelper.display({
+        id: "assignee",
+        header: () => <div>PIC</div>,
+        cell: (info: any) => {
+            const customer = info.row.original as CustomerData
+            return (
+                <div className="px-6 py-4">
+                    <AssigneeBadge assignee={customer.assignee} variant="table" />
+                </div>
+            )
+        },
     }),
 
     // ── Date Added ────────────────────────────────────────────────────────────
