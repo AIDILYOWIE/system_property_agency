@@ -20,7 +20,7 @@ class BuyerPipelineController extends Controller
         $leads = $this->pipelineService->getLeads();
 
         return Inertia::render('Pipelines/BuyerPipeline/BuyerPipeline', [
-            'leads' => $leads
+            'leads' => $leads,
         ]);
     }
 

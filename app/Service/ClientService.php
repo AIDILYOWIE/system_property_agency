@@ -2,7 +2,6 @@
 
 namespace App\Service;
 
-use App\Events\NewLeadCreated;
 use App\Models\Client;
 use App\Models\Inquiry;
 use App\Models\Property;
@@ -105,24 +104,21 @@ class ClientService
                         throw new Exception("Pelanggan ini sudah terdaftar untuk salah satu properti yang dipilih.");
                     }
 
-                    $newInquiry = Inquiry::create([
+                    // Manual CRM entries do not trigger NewLeadAlert emails (US 3.3 Rule 1)
+                    Inquiry::create([
                         'customer_id' => $client->id,
                         'property_id' => $propertyId,
                         'pipeline_status' => 'new_lead'
                     ]);
-
-                    event(new NewLeadCreated($newInquiry, $client));
                 }
             }
 
             if ($client->inquiries()->count() === 0) {
-                $newGeneralInquiry = Inquiry::create([
+                Inquiry::create([
                     'customer_id' => $client->id,
                     'property_id' => null,
                     'pipeline_status' => 'new_lead'
                 ]);
-
-                event(new NewLeadCreated($newGeneralInquiry, $client));
             }
 
             return $client;
@@ -190,6 +186,7 @@ class ClientService
             'pipeline_status' => $primaryInquiry ? $primaryInquiry->pipeline_status : 'new_lead',
             'source' => ucwords(str_replace('-', ' ', $client->source)),
             'notes' => $client->notes ?? '',
+            'utm_source' => $client->utm_source,
             'utm_medium' => $client->utm_medium,
             'referrer' => $client->referrer,
             'created_at' => $client->created_at->toIso8601String(),

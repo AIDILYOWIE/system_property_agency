@@ -16,12 +16,50 @@ class AuthenticatedSessionController extends Controller
     /**
      * Display the login view.
      */
-    public function create(): Response
+    public function create(Request $request): Response
     {
+        $status = $request->session()->get('status');
+
+        if ($status !== null) {
+            $request->session()->forget('login_lockout');
+        }
+
         return Inertia::render('Auth/Login', [
             'canResetPassword' => Route::has('password.request'),
-            'status' => session('status'),
+            'status' => $status,
+            'lockout' => $this->resolveActiveLockout($request),
         ]);
+    }
+
+    /**
+     * Resolve active rate-limit lockout state from session, purging stale entries.
+     *
+     * @return array{seconds: int, email: string|null}|null
+     */
+    private function resolveActiveLockout(Request $request): ?array
+    {
+        $lockout = $request->session()->get('login_lockout');
+
+        if (! is_array($lockout)) {
+            return null;
+        }
+
+        $remainingSeconds = (int) ($lockout['expires_at'] ?? 0) - now()->timestamp;
+
+        if ($remainingSeconds <= 0) {
+            $request->session()->forget('login_lockout');
+
+            return null;
+        }
+
+        $email = isset($lockout['email']) && is_string($lockout['email']) && $lockout['email'] !== ''
+            ? $lockout['email']
+            : null;
+
+        return [
+            'seconds' => $remainingSeconds,
+            'email' => $email,
+        ];
     }
 
     /**
@@ -47,6 +85,6 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerateToken();
 
-        return redirect('/');
+        return redirect()->route('login');
     }
 }

@@ -2,52 +2,52 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Facility;
-use Illuminate\Http\Request;
+use App\Http\Requests\Facility\FacilityRequest;
+use App\Service\FacilityService;
+use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class FacilityController extends Controller
 {
-    public function index()
-    {
-        $facilities = Facility::all();
+    public function __construct(
+        protected FacilityService $facilityService
+    ) {}
 
-        return Inertia::render('Settings/Index', [
-            'facilities' => $facilities
-        ]);
+    /**
+     * Display the Settings dashboard with facilities, roles, and users.
+     */
+    public function index(): Response
+    {
+        return Inertia::render('Settings/Index', $this->facilityService->getSettingsData());
     }
 
-    public function store(Request $request)
+    /**
+     * Store a new master facility item.
+     */
+    public function store(FacilityRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'category' => 'required|string|max:100',
-            'name' => 'required|string|max:100',
-            'icon_name' => 'required|string|max:100',
-        ]);
-
-        Facility::create($validated);
+        $this->facilityService->createFacility($request->validated());
 
         return redirect()->back()->with('success', 'Fasilitas berhasil ditambahkan.');
     }
 
-    public function update(Request $request, $id)
+    /**
+     * Update an existing master facility item.
+     */
+    public function update(FacilityRequest $request, $id): RedirectResponse
     {
-        $validated = $request->validate([
-            'category' => 'required|string|max:100',
-            'name' => 'required|string|max:100',
-            'icon_name' => 'required|string|max:100',
-        ]);
-
-        $facility = Facility::findOrFail($id);
-        $facility->update($validated);
+        $this->facilityService->updateFacility($id, $request->validated());
 
         return redirect()->back()->with('success', 'Fasilitas berhasil diperbarui.');
     }
 
-    public function destroy($id)
+    /**
+     * Remove a master facility item.
+     */
+    public function destroy($id): RedirectResponse
     {
-        $facility = Facility::findOrFail($id);
-        $facility->delete();
+        $this->facilityService->deleteFacility($id);
 
         return redirect()->back()->with('success', 'Fasilitas berhasil dihapus.');
     }

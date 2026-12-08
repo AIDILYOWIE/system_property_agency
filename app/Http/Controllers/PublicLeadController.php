@@ -2,115 +2,58 @@
 
 namespace App\Http\Controllers;
 
-use App\Events\NewLeadCreated;
-use App\Models\Client;
-use App\Models\Inquiry;
-use App\Models\Property;
-use App\Models\CustomerActivity;
-use Exception;
+use App\Http\Requests\PublicLead\StorePublicLeadRequest;
+use App\Service\PublicLeadService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 
 class PublicLeadController extends Controller
 {
-    public function store(Request $request)
+    private const MAX_ATTEMPTS_PER_MINUTE = 5;
+    private const RATE_LIMIT_DECAY_SECONDS = 60;
+
+    private const SUCCESS_RESPONSE = [
+        'message' => 'Thank you. Our agent will contact you shortly.',
+    ];
+
+    public function __construct(
+        protected PublicLeadService $publicLeadService,
+    ) {}
+
+    /**
+     * Handle incoming public lead submissions with honeypot filtering and IP rate limiting.
+     */
+    public function store(Request $request): JsonResponse
     {
-        // IP-based Rate Limiting (5 per minute)
+        // US 2.1 Rule 1: Silent discard when hidden honeypot field is filled by bots
+        $honeypotPayload = $request->only(PublicLeadService::honeypotFields());
+
+        if ($this->publicLeadService->hasTriggeredHoneypot($honeypotPayload)) {
+            Log::info('Public lead honeypot triggered; submission silently discarded.', [
+                'ip' => $request->ip(),
+            ]);
+
+            return response()->json(self::SUCCESS_RESPONSE, 200);
+        }
+
+        // IP-based Rate Limiting (5 per minute) before executing DB validation queries
         $executed = RateLimiter::attempt(
             'new-lead:' . $request->ip(),
-            5,
-            function () use ($request) {
-                $this->processLead($request);
+            self::MAX_ATTEMPTS_PER_MINUTE,
+            function () use ($request): void {
+                $validated = $request->validate(StorePublicLeadRequest::payloadRules());
+
+                $this->publicLeadService->captureLead($validated);
             },
-            60
+            self::RATE_LIMIT_DECAY_SECONDS
         );
 
-        if (!$executed) {
+        if (! $executed) {
             return response()->json(['message' => 'Too many requests. Please try again later.'], 429);
         }
 
-        return response()->json(['message' => 'Thank you. Our agent will contact you shortly.'], 200);
-    }
-
-    private function processLead(Request $request)
-    {
-        $validated = $request->validate([
-            'fullName' => 'required|string|max:255',
-            'phone' => 'required|string|max:20',
-            'email' => 'nullable|email|max:255',
-            'property_id' => 'required|exists:properties,id',
-            'source' => 'nullable|string',
-            'utm_medium' => 'nullable|string|max:255',
-            'referrer' => 'nullable|string|max:2000'
-        ]);
-
-        DB::transaction(function () use ($validated) {
-            // 1. Format Phone
-            $phone = preg_replace('/[^0-9]/', '', $validated['phone']);
-            if (str_starts_with($phone, '08')) {
-                $phone = '628' . substr($phone, 2);
-            } elseif (str_starts_with($phone, '8')) {
-                $phone = '628' . substr($phone, 1);
-            }
-
-            // 2. Client Deduplication
-            $client = Client::where('phone', $phone)->first();
-            $source = $validated['source'] ?? 'website';
-
-            if (!$client) {
-                $client = Client::create([
-                    'full_name' => $validated['fullName'],
-                    'phone' => $phone,
-                    'email' => $validated['email'] ?? null,
-                    'source' => $source,
-                    'last_active_at' => now(),
-                    'utm_medium' => $validated['utm_medium'] ?? null,
-                    'referrer' => $validated['referrer'] ?? null,
-                ]);
-
-                CustomerActivity::create([
-                    'customer_id' => $client->id,
-                    'action_type' => 'created',
-                    'description' => 'Klien submit form via ' . ucwords(str_replace('-', ' ', $source)) . '.',
-                    'new_values' => ['title' => 'New Lead dari ' . ucwords(str_replace('-', ' ', $source))]
-                ]);
-            } else {
-                $client->update([
-                    'last_active_at' => now(),
-                    // Optionally update name if new one is provided but typically keep original
-                ]);
-            }
-
-            // 3. Process Inquiry
-            $inquiry = Inquiry::where('customer_id', $client->id)
-                ->where('property_id', $validated['property_id'])
-                ->first();
-
-            if (!$inquiry) {
-                $inquiry = Inquiry::create([
-                    'customer_id' => $client->id,
-                    'property_id' => $validated['property_id'],
-                    'pipeline_status' => 'new_lead'
-                ]);
-
-                $prop = Property::find($validated['property_id']);
-                if ($prop) {
-                    CustomerActivity::create([
-                        'customer_id' => $client->id,
-                        'action_type' => 'property',
-                        'description' => 'Klien menanyakan properti: ' . $prop->title . ' via website.',
-                        'new_values' => ['title' => 'Pertanyaan properti baru']
-                    ]);
-                }
-
-                // Dispatch event only for NEW inquiries
-                event(new NewLeadCreated($inquiry, $client));
-            } else {
-                // Already inquired about this property before, just update timestamp and maybe status if needed
-                // It doesn't trigger email again to prevent spam
-                $inquiry->touch();
-            }
-        });
+        return response()->json(self::SUCCESS_RESPONSE, 200);
     }
 }

@@ -1,18 +1,13 @@
 "use client"
 
+import { memo, type ReactNode } from "react"
 import { createColumnHelper } from "@tanstack/react-table"
 import { type DataTableFeatures } from "@/Components/ui/table-data-features"
 import { cn } from "@/lib/utils"
-import { getWhatsAppUrl } from "@/lib/whatsapp"
 import {
-    MessageCircle,
     Eye,
     Edit2,
     MoreHorizontal,
-    ArrowUpDown,
-    User,
-    Building2,
-    Badge,
 } from "lucide-react"
 import {
     DropdownMenu,
@@ -22,6 +17,8 @@ import {
     DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu"
 import { Button } from "@/Components/ui/button"
+import { router } from "@inertiajs/react"
+import { Can, useAccess } from "@/lib/access"
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -113,8 +110,20 @@ const getCustomerTypeLabel = (type: CustomerType) => {
     return map[type] ?? type
 }
 
-const formatDate = (dateStr: string) => {
+export const getCustomerInitials = (name: string): string =>
+    name
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((n) => n[0])
+        .join("")
+        .toUpperCase() || "?"
+
+export const formatCustomerDate = (dateStr?: string | null): string => {
+    if (!dateStr) return "—"
     const date = new Date(dateStr)
+    if (Number.isNaN(date.getTime())) return "—"
     return date.toLocaleDateString("id-ID", {
         day: "numeric",
         month: "short",
@@ -122,7 +131,125 @@ const formatDate = (dateStr: string) => {
     })
 }
 
+export const CustomerAvatar = memo(function CustomerAvatar({
+    name,
+    className,
+}: {
+    name: string
+    className?: string
+}) {
+    return (
+        <div
+            className={cn(
+                "w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center flex-shrink-0 font-bold text-sm select-none border border-primary/20",
+                className
+            )}
+            aria-hidden="true"
+        >
+            {getCustomerInitials(name)}
+        </div>
+    )
+})
+
+export const PipelineStatusBadge = memo(function PipelineStatusBadge({
+    status,
+}: {
+    status: PipelineStatus
+}) {
+    return (
+        <span
+            className={cn(
+                "inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider whitespace-nowrap",
+                getPipelineStatusStyle(status)
+            )}
+        >
+            {getPipelineStatusLabel(status)}
+        </span>
+    )
+})
+
+export const CustomerTypeBadge = memo(function CustomerTypeBadge({
+    type,
+}: {
+    type: CustomerType
+}) {
+    return (
+        <span
+            className={cn(
+                "inline-flex items-center px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider whitespace-nowrap",
+                getCustomerTypeStyle(type)
+            )}
+        >
+            {getCustomerTypeLabel(type)}
+        </span>
+    )
+})
+
 // ─── Column Definition ─────────────────────────────────────────────────────────
+
+export const CustomerActionsMenu = memo(function CustomerActionsMenu({
+    customer,
+    fallback = null,
+}: {
+    customer: CustomerData
+    fallback?: ReactNode
+}) {
+    const { can } = useAccess()
+
+    if (!can(["crm.view_detail", "crm.edit"])) {
+        return <>{fallback}</>
+    }
+
+    return (
+        <div
+            className="flex items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+        >
+            <DropdownMenu>
+                <DropdownMenuTrigger
+                    className="w-8 h-8 rounded-lg border border-border-base flex items-center justify-center text-text-muted transition-colors focus:outline-none data-[state=open]:bg-primary-50 data-[state=open]:text-primary outline-none"
+                    title="More Options"
+                    aria-label={`Aksi untuk ${customer.name}`}
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    <MoreHorizontal size={14} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48 font-sans">
+                    <Can do="crm.view_detail">
+                        <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={() => router.visit(route("customer.detail", { id: customer.id }))}
+                        >
+                            <Eye className="mr-2 h-4 w-4" />
+                            <span>View Profile</span>
+                        </DropdownMenuItem>
+                    </Can>
+                    <Can all={["crm.view_detail", "crm.edit"]}>
+                        <DropdownMenuSeparator />
+                    </Can>
+                    <Can do="crm.edit">
+                        <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={() => router.visit(route("customer.edit", { id: customer.id }))}
+                        >
+                            <Edit2 className="mr-2 h-4 w-4" />
+                            <span>Edit Customer</span>
+                        </DropdownMenuItem>
+                    </Can>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
+    )
+})
+
+const CustomerActionsCell = ({ customer }: { customer: CustomerData }) => (
+    <div className="flex items-center justify-center gap-2 px-6 py-4 w-max h-full">
+        <CustomerActionsMenu
+            customer={customer}
+            fallback={<span className="text-xs text-text-muted">—</span>}
+        />
+    </div>
+)
 
 const columnHelper = createColumnHelper<DataTableFeatures, CustomerData>()
 
@@ -132,20 +259,11 @@ export const CustomerColumns = columnHelper.columns([
         id: "customer",
         header: () => <div>Customer</div>,
         cell: (info: any) => {
-            const customer = info.row.original
-            const initials = customer.name
-                .split(" ")
-                .slice(0, 2)
-                .map((n: string) => n[0])
-                .join("")
-                .toUpperCase()
+            const customer = info.row.original as CustomerData
 
             return (
                 <div className="flex items-center gap-4 px-6 py-4">
-                    {/* Avatar */}
-                    <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center flex-shrink-0 font-bold text-sm select-none border border-primary/20">
-                        {initials}
-                    </div>
+                    <CustomerAvatar name={customer.name} />
                     <div className="flex flex-col min-w-0">
                         <p className="font-semibold text-text-primary mb-0.5 line-clamp-1">
                             {customer.name}
@@ -175,35 +293,14 @@ export const CustomerColumns = columnHelper.columns([
         header: () => <div>Pipeline Status</div>,
         cell: (info: any) => (
             <div className="px-6 py-4">
-                <span
-                    className={cn(
-                        "inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider",
-                        getPipelineStatusStyle(info.getValue())
-                    )}
-                >
-                    {getPipelineStatusLabel(info.getValue())}
-                </span>
+                <PipelineStatusBadge status={info.getValue()} />
             </div>
         ),
     }),
 
-    // ── Interested Property ────────────────────────────────────────────────────
-    // columnHelper.accessor("interested_property", {
-    //     header: () => <div>Interested Property</div>,
-    //     cell: (info: any) => (
-    //         <div className="px-6 py-4 text-text-muted font-medium text-[13px]">
-    //             {info.getValue() ? (
-    //                 <span className="line-clamp-1">{info.getValue()}</span>
-    //             ) : (
-    //                 <span className="text-text-muted/50 italic text-xs">—</span>
-    //             )}
-    //         </div>
-    //     ),
-    // }),
-
     // ── Source ────────────────────────────────────────────────────────────────
     columnHelper.accessor("source", {
-        header: ({ column }) => (
+        header: () => (
             <Button
                 variant="ghost"
                 className="-ml-3 hover:text-text-muted !hover:bg-transparent h-8 flex items-center gap-2 text-[11px] font-semibold tracking-wider text-text-muted uppercase"
@@ -225,7 +322,7 @@ export const CustomerColumns = columnHelper.columns([
         header: () => <div>Date Added</div>,
         cell: (info: any) => (
             <div className="px-6 py-4 text-[13px] text-text-muted font-medium">
-                {formatDate(info.getValue())}
+                {formatCustomerDate(info.getValue())}
             </div>
         ),
     }),
@@ -234,53 +331,6 @@ export const CustomerColumns = columnHelper.columns([
     columnHelper.display({
         id: "actions",
         header: () => <div className="w-max">Action</div>,
-        cell: (info: any) => {
-            const customer = info.row.original
-
-            const waUrl = getWhatsAppUrl({
-                phone: customer.phone,
-                clientName: customer.name,
-                customerType: customer.customer_type,
-                // propertyName: customer.interested_property,
-            })
-
-            return (
-                <div className="flex items-center justify-center gap-2 px-6 py-4 w-max h-full">
-                    {/* One-Click WA Button
-                    <a
-                        href={waUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors"
-                        title="One-Click WhatsApp Follow-Up"
-                    >
-                        <MessageCircle size={14} />
-                    </a> */}
-
-                    {/* More Actions Dropdown */}
-                    <DropdownMenu>
-                        <DropdownMenuTrigger
-                            className="w-8 h-8 rounded-md border border-border-base flex items-center justify-center text-text-muted transition-colors focus:outline-none data-[state=open]:bg-primary-50 data-[state=open]:text-primary outline-none"
-                            title="More Options"
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <MoreHorizontal size={14} />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-48 font-sans">
-                            <DropdownMenuItem className="cursor-pointer">
-                                <Eye className="mr-2 h-4 w-4" />
-                                <span>View Profile</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem className="cursor-pointer">
-                                <Edit2 className="mr-2 h-4 w-4" />
-                                <span>Edit Customer</span>
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-            )
-        },
+        cell: (info: any) => <CustomerActionsCell customer={info.row.original} />,
     }),
 ])

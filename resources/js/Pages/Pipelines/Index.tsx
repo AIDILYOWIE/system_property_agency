@@ -1,9 +1,10 @@
-import DashboardLayout from "@/Layouts/DashboardLayout";
-import { Link, router } from "@inertiajs/react";
-import { UserPlus, Building2, Search, LayoutGrid, List } from "lucide-react";
-import { useState } from "react";
+import ResourceLayout, { type ResourceAction } from "@/Layouts/ResourceLayout";
+import { router } from "@inertiajs/react";
+import { UserPlus, Building2, Search } from "lucide-react";
+import { useState, useCallback, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/Components/ui/input";
+import { Can, useAccess } from "@/lib/access";
 
 // Buyer Components
 import { usePipeline as useBuyerPipeline } from "./_Partials/pipeline/usePipeline";
@@ -39,35 +40,41 @@ function PipelineTabControl({ activeTab }: { activeTab: "buyer" | "property" }) 
     };
 
     return (
-        <div className="flex items-center p-1 bg-canvas border border-border-base rounded-lg w-fit flex-shrink-0 shadow-sm">
-            <button
-                onClick={() => handleSwitch("buyer")}
-                className={cn(
-                    "px-4 py-2 rounded-md text-[13px] font-semibold transition-all duration-200",
-                    activeTab === "buyer"
-                        ? "bg-white text-text-primary shadow-sm border border-border-base"
-                        : "text-text-muted hover:text-text-primary"
-                )}
-            >
-                Customer
-            </button>
-            <button
-                onClick={() => handleSwitch("property")}
-                className={cn(
-                    "px-4 py-2 rounded-md text-[13px] font-semibold transition-all duration-200",
-                    activeTab === "property"
-                        ? "bg-white text-text-primary shadow-sm border border-border-base"
-                        : "text-text-muted hover:text-text-primary"
-                )}
-            >
-                Property
-            </button>
-        </div>
+        <Can all={["crm.view_all", "seller.view_all"]}>
+            <div className="flex items-center p-1 bg-canvas border border-border-base rounded-lg w-full sm:w-fit flex-shrink-0 shadow-sm">
+                <button
+                    type="button"
+                    onClick={() => handleSwitch("buyer")}
+                    className={cn(
+                        "flex-1 sm:flex-initial px-4 py-2 rounded-md text-[13px] font-semibold transition-all duration-200 text-center cursor-pointer",
+                        activeTab === "buyer"
+                            ? "bg-white text-text-primary shadow-sm border border-border-base"
+                            : "text-text-muted hover:text-text-primary"
+                    )}
+                >
+                    Customer
+                </button>
+                <button
+                    type="button"
+                    onClick={() => handleSwitch("property")}
+                    className={cn(
+                        "flex-1 sm:flex-initial px-4 py-2 rounded-md text-[13px] font-semibold transition-all duration-200 text-center cursor-pointer",
+                        activeTab === "property"
+                            ? "bg-white text-text-primary shadow-sm border border-border-base"
+                            : "text-text-muted hover:text-text-primary"
+                    )}
+                >
+                    Property
+                </button>
+            </div>
+        </Can>
     );
 }
 
 // ─── Buyer Board Component ──────────────────────────────────────────────────
 function BuyerBoard({ leads }: { leads: any[] }) {
+    const { getPipelineStages, guardPipelineMove } = useAccess();
+
     const {
         leads: data,
         filteredLeads,
@@ -77,12 +84,25 @@ function BuyerBoard({ leads }: { leads: any[] }) {
         setActiveStage,
         searchQuery,
         setSearchQuery,
-        handleStatusChange,
+        handleStatusChange: rawHandleStatusChange,
         statusModalTarget,
         setStatusModalTarget,
     } = useBuyerPipeline(leads || [], BUYER_STAGE_ORDER, "buyer-pipeline");
 
-    const [viewMode, setViewMode] = useState<"list" | "kanban">("kanban");
+    const handleStatusChange = useCallback(
+        (leadId: string, newStatus: string, statusReason?: string) => {
+            if (!guardPipelineMove("buyer", newStatus)) return;
+            rawHandleStatusChange(leadId, newStatus, statusReason);
+        },
+        [guardPipelineMove, rawHandleStatusChange]
+    );
+
+    const allowedDropdownStages = useMemo(
+        () => getPipelineStages("buyer", BUYER_STAGE_ORDER),
+        [getPipelineStages]
+    );
+
+    const [viewMode] = useState<"list" | "kanban">("kanban");
     const isKanbanMode = viewMode === "kanban";
 
     return (
@@ -102,9 +122,9 @@ function BuyerBoard({ leads }: { leads: any[] }) {
                     </div>
 
                     {/* Left side: Search & Tab Control */}
-                    <div className="flex items-center gap-3 w-full lg:w-full lg:justify-between overflow-x-auto pb-1 lg:pb-0 hide-scrollbar">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
                         <div className="relative w-full sm:w-[350px] flex-shrink-0">
-                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
                             <Input
                                 type="text"
                                 placeholder="Search customers, properties, price..."
@@ -115,7 +135,6 @@ function BuyerBoard({ leads }: { leads: any[] }) {
                         </div>
                         <PipelineTabControl activeTab="buyer" />
                     </div>
-
                 </div>
             </div>
 
@@ -135,8 +154,8 @@ function BuyerBoard({ leads }: { leads: any[] }) {
                                     isDragging={isDragging}
                                     variant={variant}
                                     isShadow={isShadow}
-                                    onStatusChange={handleStatusChange}
-                                    stageOrder={BUYER_STAGE_ORDER}
+                                    onStatusChange={allowedDropdownStages.length > 0 ? handleStatusChange : undefined}
+                                    stageOrder={allowedDropdownStages}
                                     stageConfigs={BUYER_STAGE_CONFIG}
                                 />
                             )}
@@ -157,8 +176,8 @@ function BuyerBoard({ leads }: { leads: any[] }) {
                             isDragging={isDragging}
                             variant={variant}
                             isShadow={isShadow}
-                            onStatusChange={handleStatusChange}
-                            stageOrder={BUYER_STAGE_ORDER}
+                            onStatusChange={allowedDropdownStages.length > 0 ? handleStatusChange : undefined}
+                            stageOrder={allowedDropdownStages}
                             stageConfigs={BUYER_STAGE_CONFIG}
                         />
                     )}
@@ -179,6 +198,8 @@ function BuyerBoard({ leads }: { leads: any[] }) {
 
 // ─── Property Board Component ───────────────────────────────────────────────
 function PropertyBoard({ properties }: { properties: any[] }) {
+    const { getPipelineStages, guardPipelineMove } = useAccess();
+
     const {
         leads: data,
         filteredLeads,
@@ -188,12 +209,25 @@ function PropertyBoard({ properties }: { properties: any[] }) {
         setActiveStage,
         searchQuery,
         setSearchQuery,
-        handleStatusChange,
+        handleStatusChange: rawHandleStatusChange,
         statusModalTarget,
         setStatusModalTarget,
     } = usePropertyPipeline(properties || [], PROPERTY_STAGE_ORDER, "property-pipeline");
 
-    const [viewMode, setViewMode] = useState<"list" | "kanban">("kanban");
+    const handleStatusChange = useCallback(
+        (leadId: string, newStatus: string, statusReason?: string) => {
+            if (!guardPipelineMove("property", newStatus)) return;
+            rawHandleStatusChange(leadId, newStatus, statusReason);
+        },
+        [guardPipelineMove, rawHandleStatusChange]
+    );
+
+    const allowedDropdownStages = useMemo(
+        () => getPipelineStages("property", PROPERTY_STAGE_ORDER),
+        [getPipelineStages]
+    );
+
+    const [viewMode] = useState<"list" | "kanban">("kanban");
     const isKanbanMode = viewMode === "kanban";
 
     return (
@@ -213,9 +247,9 @@ function PropertyBoard({ properties }: { properties: any[] }) {
                     </div>
 
                     {/* Left side: Search & Tab Control */}
-                    <div className="flex items-center gap-3 w-full lg:w-full overflow-x-auto justify-between pb-1 lg:pb-0 hide-scrollbar">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
                         <div className="relative w-full sm:w-[350px] flex-shrink-0">
-                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
                             <Input
                                 type="text"
                                 placeholder="Search properties, sellers, location..."
@@ -245,8 +279,8 @@ function PropertyBoard({ properties }: { properties: any[] }) {
                                     isDragging={isDragging}
                                     variant={variant}
                                     isShadow={isShadow}
-                                    onStatusChange={handleStatusChange}
-                                    stageOrder={PROPERTY_STAGE_ORDER}
+                                    onStatusChange={allowedDropdownStages.length > 0 ? handleStatusChange : undefined}
+                                    stageOrder={allowedDropdownStages}
                                     stageConfigs={PROPERTY_STAGE_CONFIG}
                                 />
                             )}
@@ -267,8 +301,8 @@ function PropertyBoard({ properties }: { properties: any[] }) {
                             isDragging={isDragging}
                             variant={variant}
                             isShadow={isShadow}
-                            onStatusChange={handleStatusChange}
-                            stageOrder={PROPERTY_STAGE_ORDER}
+                            onStatusChange={allowedDropdownStages.length > 0 ? handleStatusChange : undefined}
+                            stageOrder={allowedDropdownStages}
                             stageConfigs={PROPERTY_STAGE_CONFIG}
                         />
                     )}
@@ -300,29 +334,37 @@ export default function PipelinesIndex({
 }) {
     const isBuyer = activeTab === "buyer";
 
+    const createAction = useMemo<Omit<ResourceAction, "kind">>(
+        () =>
+            isBuyer
+                ? {
+                    label: "Add Lead",
+                    icon: UserPlus,
+                    strokeWidth: 2.5,
+                    permission: "crm.create_manual",
+                    href: route("customer.add"),
+                }
+                : {
+                    label: "Add Seller",
+                    icon: Building2,
+                    strokeWidth: 2.5,
+                    permission: "seller.create_contact",
+                    href: route("seller.create"),
+                },
+        [isBuyer]
+    );
+
     return (
-        <DashboardLayout
+        <ResourceLayout
             pageTitle="Pipelines"
             pageDescription="Track and manage all leads and properties through the pipeline."
-            action={
-                isBuyer ? (
-                    <Link href={route("customer.add")} className="btn btn-primary flex items-center gap-2">
-                        <UserPlus size={15} strokeWidth={2.5} />
-                        Add Lead
-                    </Link>
-                ) : (
-                    <Link href={route("seller.create")} className="btn btn-primary flex items-center gap-2">
-                        <Building2 size={15} strokeWidth={2.5} />
-                        Add Seller
-                    </Link>
-                )
-            }
+            createAction={createAction}
         >
             {isBuyer ? (
                 <BuyerBoard leads={buyerLeads} />
             ) : (
                 <PropertyBoard properties={propertyLeads} />
             )}
-        </DashboardLayout>
+        </ResourceLayout>
     );
 }

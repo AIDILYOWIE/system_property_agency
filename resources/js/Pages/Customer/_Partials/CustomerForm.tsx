@@ -1,15 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { Link } from "@inertiajs/react";
-import { cn } from "@/lib/utils";
+import { useCallback, useMemo, useState } from "react";
+import { Link, useForm } from "@inertiajs/react";
 import {
     Info,
-    LayoutGrid,
     Tag,
     Phone,
     Mail,
     Building2,
+    Plus,
+    X,
 } from "lucide-react";
 import { Input } from "@/Components/ui/input";
 import { FieldLabel, FieldDescription, Field } from "@/Components/ui/field";
@@ -36,9 +36,13 @@ import {
     BreadcrumbPage,
     BreadcrumbSeparator,
 } from "@/Components/ui/breadcrumb";
-import SelectSearch, { type PropertyItem } from "@/Components/SelectSearch";
+import { toast } from "@/Components/ui/toast";
+import { type PropertyItem } from "@/Components/SelectSearch";
 import PropertyPickerModal from "./PropertyPickerModal";
-import PropertyInterestCard, { type PropertyInterestItem } from "@/Components/PropertyInterestCard";
+import PropertyInterestCard, {
+    type AnyPipelineStatus,
+    type PropertyInterestItem,
+} from "@/Components/PropertyInterestCard";
 import { type InventoryProperty } from "./PropertyInterestRepeater";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -74,9 +78,6 @@ const SOURCE_OPTIONS = [
 
 // ─── CustomerForm ─────────────────────────────────────────────────────────────
 
-import { useForm } from "@inertiajs/react";
-import { toast } from "@/Components/ui/toast";
-
 export default function CustomerForm({
     initialData,
     isEdit,
@@ -107,25 +108,62 @@ export default function CustomerForm({
         setForm(key, value as any);
     }
 
-    const handlePropertySelect = (inv: InventoryProperty) => {
-        setForm("property_ids", [...form.property_ids, inv.id]);
-    };
+    const handlePropertySelect = useCallback(
+        (inv: InventoryProperty) => {
+            if (form.property_ids.includes(inv.id)) return;
+            setForm("property_ids", [...form.property_ids, inv.id]);
+        },
+        [form.property_ids, setForm]
+    );
 
-    const handlePropertyRemove = (idToRemove: string) => {
-        setForm("property_ids", form.property_ids.filter((id) => id !== idToRemove));
-    };
+    const handlePropertyRemove = useCallback(
+        (idToRemove: string) => {
+            setForm(
+                "property_ids",
+                form.property_ids.filter((id) => id !== idToRemove)
+            );
+        },
+        [form.property_ids, setForm]
+    );
 
-    const selectedPropertiesDetails = form.property_ids
-        .map(id => {
-            const prop = (properties as any[]).find(p => p.id === id);
-            if (!prop) return null;
-            const existingProp = customerProperties?.find((cp: any) => cp.id === id);
-            return {
-                ...prop,
-                pipelineStatus: existingProp?.pipelineStatus || "new_lead"
-            };
-        })
-        .filter(Boolean) as any[];
+    const handleOpenPicker = useCallback(() => setPickerOpen(true), []);
+    const handleClosePicker = useCallback(() => setPickerOpen(false), []);
+
+    const propertyById = useMemo(
+        () => new Map<string, any>((properties as any[]).map((prop) => [prop.id, prop])),
+        [properties]
+    );
+
+    const existingStatusById = useMemo(
+        () =>
+            new Map<string, AnyPipelineStatus>(
+                (customerProperties ?? []).map((cp: any) => [
+                    cp.id,
+                    cp.pipelineStatus || "new_lead",
+                ])
+            ),
+        [customerProperties]
+    );
+
+    const selectedPropertiesDetails = useMemo<PropertyInterestItem[]>(() => {
+        return form.property_ids.reduce<PropertyInterestItem[]>((acc, id) => {
+            const prop = propertyById.get(id);
+            if (!prop) return acc;
+
+            acc.push({
+                id: prop.id,
+                title: prop.title,
+                full_address: prop.full_address,
+                price: prop.price,
+                currency: prop.currency,
+                thumbnail: prop.thumbnail,
+                listingType: prop.listingType,
+                status: prop.status === "draft" ? "available" : prop.status,
+                pipelineStatus: existingStatusById.get(id) ?? "new_lead",
+            });
+            return acc;
+        }, []);
+    }, [form.property_ids, propertyById, existingStatusById]);
 
     function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
@@ -262,54 +300,46 @@ export default function CustomerForm({
                         <SectionCard
                             icon={<Building2 size={16} />}
                             title="Property Interest"
-                        >
-                            <div className="flex items-center justify-between mb-5">
-                                <p className="text-xs text-text-muted leading-relaxed max-w-[85%]">
-                                    Pilih properti yang diminati oleh client. Kamu dapat menambahkan lebih dari satu properti.
-                                </p>
+                            action={
                                 <button
                                     type="button"
-                                    onClick={() => setPickerOpen(true)}
-                                    className="text-xs font-semibold text-primary bg-[#EAF3EF] px-3 py-1.5 rounded-md hover:bg-[#EAF3EF]/80 transition-colors flex-shrink-0"
+                                    onClick={handleOpenPicker}
+                                    className="btn btn-primary !bg-black"
                                 >
-                                    + Tambah
+                                    <Plus size={12} className="stroke-[3]" />
+                                    Add
                                 </button>
-                            </div>
+                            }
+                        >
 
                             <Field data-invalid={!!errors.property_ids} >
-                                <div className="divide-y divide-border-base border border-border-base rounded-xl overflow-hidden">
+                                <div className="divide-y divide-border-base border border-border-base rounded-xl overflow-hidden bg-white">
                                     {selectedPropertiesDetails.length === 0 ? (
-                                        <div className="py-8 flex flex-col items-center text-center bg-canvas">
+                                        <div className="py-8 px-4 flex flex-col items-center text-center bg-canvas">
                                             <Building2 size={24} className="text-border-base mb-2" />
                                             <p className="text-sm font-medium text-text-muted">Belum ada properti</p>
                                         </div>
                                     ) : (
                                         selectedPropertiesDetails.map((property) => {
-                                            const mappedProps: PropertyInterestItem = {
-                                                id: property.id,
-                                                title: property.title,
-                                                full_address: property.full_address,
-                                                price: property.price,
-                                                currency: property.currency,
-                                                thumbnail: property.thumbnail,
-                                                listingType: property.listingType,
-                                                status: property.status === "draft" ? "available" : property.status,
-                                                pipelineStatus: property.pipelineStatus,
-                                            };
                                             const canRemove = property.pipelineStatus === "new_lead";
                                             return (
-                                                <div key={property.id} className="relative group">
-                                                    <PropertyInterestCard property={mappedProps} />
-                                                    {canRemove && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handlePropertyRemove(property.id)}
-                                                            className="absolute top-4 right-4 w-7 h-7 bg-white border border-red-200 text-red-500 rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-50 cursor-pointer z-10"
-                                                        >
-                                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
-                                                        </button>
-                                                    )}
-                                                </div>
+                                                <PropertyInterestCard
+                                                    key={property.id}
+                                                    property={property}
+                                                    action={
+                                                        canRemove ? (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handlePropertyRemove(property.id)}
+                                                                aria-label={`Remove ${property.title}`}
+                                                                title="Remove property"
+                                                                className="w-7 h-7 bg-white border border-border-base text-text-muted rounded-lg flex items-center justify-center hover:border-red-200 hover:bg-red-50 hover:text-red-500 active:bg-red-50 active:text-red-600 transition-colors cursor-pointer flex-shrink-0"
+                                                            >
+                                                                <X size={14} strokeWidth={2.5} />
+                                                            </button>
+                                                        ) : undefined
+                                                    }
+                                                />
                                             );
                                         })
                                     )}
@@ -323,11 +353,16 @@ export default function CustomerForm({
 
                             <PropertyPickerModal
                                 open={pickerOpen}
-                                onClose={() => setPickerOpen(false)}
+                                onClose={handleClosePicker}
                                 onSelect={handlePropertySelect}
                                 selectedId={null}
                                 disabledIds={form.property_ids}
                             />
+
+                            <p className="text-xs text-text-muted leading-relaxed sm:max-w-[85%] mt-3">
+                                Pilih properti yang diminati oleh client. Kamu dapat menambahkan lebih dari satu properti.
+                            </p>
+
                         </SectionCard>
                     </div>
 

@@ -1,39 +1,24 @@
 "use client";
 
-import DashboardLayout from "@/Layouts/DashboardLayout";
-import { Check, UserPlus } from "lucide-react";
+import ResourceLayout, { type ResourceAction } from "@/Layouts/ResourceLayout";
 import CustomerForm from "./_Partials/CustomerForm";
 
-export default function AddCustomer({ properties }: { properties: any[] }) {
-    function handleSaveDraft() {
-        console.log("Save customer as Draft");
-    }
+const ADD_CUSTOMER_ACTIONS: ResourceAction[] = [
+    {
+        kind: "submit",
+        label: "Save",
+        form: "customer-form",
+    },
+];
 
+export default function AddCustomer({ properties }: { properties: any[] }) {
     return (
-        <DashboardLayout
+        <ResourceLayout
             pageTitle="Add New Customer"
             pageDescription="Register a new customer and assign them to the correct CRM pipeline."
-            action={
-                <div className="flex gap-2">
-                    {/* <button
-                        type="button"
-                        onClick={handleSaveDraft}
-                        className="btn btn-secondary"
-                    >
-                        Save Draft
-                    </button> */}
-                    <button
-                        type="submit"
-                        form="customer-form"
-                        className="btn btn-primary"
-                    >
-                        <Check size={15} strokeWidth={2.5} />
-                        Save
-                    </button>
-                </div>
-            }
+            actions={ADD_CUSTOMER_ACTIONS}
         >
             <CustomerForm properties={properties} formId="customer-form" />
-        </DashboardLayout>
+        </ResourceLayout>
     );
 }

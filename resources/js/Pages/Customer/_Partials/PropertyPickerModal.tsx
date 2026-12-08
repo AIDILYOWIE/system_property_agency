@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { usePage } from "@inertiajs/react";
 import { cn } from "@/lib/utils";
 import {
     Building2,
@@ -30,8 +31,6 @@ interface PropertyPickerModalProps {
 }
 
 // ─── Component ──────────────────────────────────────────────────────────────────
-
-import { usePage } from "@inertiajs/react";
 
 export default function PropertyPickerModal({
     open,
@@ -64,32 +63,34 @@ export default function PropertyPickerModal({
         return () => document.removeEventListener("keydown", handler);
     }, [open, onClose]);
 
-    if (!open) return null;
+    const filtered = useMemo(() => {
+        const normalizedQuery = query.trim().toLowerCase();
+        if (!normalizedQuery) return availableProperties;
 
-    const filtered = availableProperties.filter(
-        (p) =>
-            p.title.toLowerCase().includes(query.toLowerCase()) ||
-            p.full_address.toLowerCase().includes(query.toLowerCase()) ||
-            p.category.toLowerCase().includes(query.toLowerCase())
-    );
+        return availableProperties.filter(
+            (p) =>
+                p.title.toLowerCase().includes(normalizedQuery) ||
+                p.full_address.toLowerCase().includes(normalizedQuery) ||
+                p.category.toLowerCase().includes(normalizedQuery)
+        );
+    }, [availableProperties, query]);
+
+    if (!open) return null;
 
     return (
         /* Backdrop */
         <div
             ref={overlayRef}
-            className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4"
             style={{ backgroundColor: "rgba(0,0,0,0.35)", backdropFilter: "blur(2px)" }}
             onClick={(e) => {
                 if (e.target === overlayRef.current) onClose();
             }}
         >
             {/* Modal Panel */}
-            <div
-                className="relative w-full max-w-2xl bg-white rounded-2xl shadow-xl border border-border-base flex flex-col overflow-hidden"
-                style={{ maxHeight: "80vh" }}
-            >
+            <div className="relative w-full max-w-2xl max-h-[85dvh] sm:max-h-[80vh] bg-white rounded-2xl shadow-xl border border-border-base flex flex-col overflow-hidden">
                 {/* Header */}
-                <div className="flex items-center justify-between px-5 pt-5 pb-4 border-b border-border-base flex-shrink-0">
+                <div className="flex items-center justify-between px-4 pt-4 pb-3 sm:px-5 sm:pt-5 sm:pb-4 border-b border-border-base flex-shrink-0">
                     <div>
                         <h3 className="text-[15px] font-semibold text-text-primary">
                             Select Property
@@ -109,21 +110,22 @@ export default function PropertyPickerModal({
                 </div>
 
                 {/* Search */}
-                <div className="px-5 py-3 border-b border-border-base flex-shrink-0">
+                <div className="px-4 py-3 sm:px-5 border-b border-border-base flex-shrink-0">
                     <div className="relative">
                         <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted" />
                         <Input
                             ref={searchRef}
                             type="text"
-                            placeholder="Search customers..."
+                            placeholder="Search properties..."
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
-                            className="w-full !bg-white border border-border-base rounded-lg py-3 pl-10 pr-4 text-sm focus:border-border-base transition-colors text-text-primary h-auto"
+                            className="w-full !bg-white border border-border-base rounded-lg py-2.5 sm:py-3 pl-10 pr-9 text-sm focus:border-border-base transition-colors text-text-primary h-auto"
                         />
                         {query && (
                             <button
                                 type="button"
                                 onClick={() => setQuery("")}
+                                aria-label="Clear search"
                                 className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary transition-colors"
                             >
                                 <X size={13} />
@@ -133,7 +135,7 @@ export default function PropertyPickerModal({
                 </div>
 
                 {/* Property List */}
-                <div className="flex-1 overflow-y-auto p-4">
+                <div className="flex-1 overflow-y-auto p-3 sm:p-4">
                     {filtered.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-12 text-center">
                             <div className="w-12 h-12 rounded-full bg-canvas flex items-center justify-center mb-3">
@@ -214,25 +216,27 @@ export default function PropertyPickerModal({
 
                                         {/* Info */}
                                         <div className={cn("p-3", isDisabled && "opacity-50")}>
-                                            <p className="text-[13px] font-semibold text-text-primary">
+                                            <p className="text-[13px] font-semibold text-text-primary line-clamp-1">
                                                 {property.title}
                                             </p>
-                                            <p className="text-[11px] text-text-muted mt-0.5 flex items-center gap-1">
-                                                <MapPin size={10} className="flex-shrink-0" />
-                                                {property.full_address}
+                                            <p className="text-[11px] text-text-muted mt-1 flex items-start gap-1 leading-4">
+                                                <span className="inline-flex h-4 items-center flex-shrink-0" aria-hidden="true">
+                                                    <MapPin size={10} />
+                                                </span>
+                                                <span className="line-clamp-2">{property.full_address}</span>
                                             </p>
-                                            <div className="flex items-center justify-between mt-2">
-                                                <p className="text-[13px] font-bold text-text-primary">
+                                            <div className="flex items-center justify-between gap-2 mt-2">
+                                                <p className="text-[13px] font-bold text-text-primary font-mono tabular-nums">
                                                     {formatPrice(property.price, property.currency)}
                                                 </p>
                                                 {isDisabled ? (
-                                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border bg-gray-100 text-gray-400 border-gray-200">
+                                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border bg-gray-100 text-gray-400 border-gray-200 flex-shrink-0 whitespace-nowrap">
                                                         In use
                                                     </span>
                                                 ) : (
                                                     <span
                                                         className={cn(
-                                                            "inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border",
+                                                            "inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border flex-shrink-0 whitespace-nowrap",
                                                             STATUS_STYLES[property.status]
                                                         )}
                                                     >
@@ -249,7 +253,7 @@ export default function PropertyPickerModal({
                 </div>
 
                 {/* Footer */}
-                <div className="flex items-center justify-between px-5 py-3 border-t border-border-base bg-canvas flex-shrink-0">
+                <div className="flex items-center justify-between px-4 py-3 sm:px-5 border-t border-border-base bg-canvas flex-shrink-0">
                     <p className="text-xs text-text-muted">
                         {filtered.length} propert{filtered.length !== 1 ? "ies" : "y"} found
                     </p>

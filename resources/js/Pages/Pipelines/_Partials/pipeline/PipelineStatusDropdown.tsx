@@ -74,7 +74,7 @@ export default function PipelineStatusDropdown({
             </button>
 
             {open && !disabled && (
-                <div className="absolute left-0 top-full mt-1.5 z-[9999] w-44 bg-white rounded-xl border border-border-base shadow-lg py-1 overflow-hidden">
+                <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 z-[9999] w-44 bg-white rounded-xl border border-border-base shadow-lg py-1 overflow-hidden">
                     {stageOrder.map((stage) => {
                         const stageCfg = stageConfigs[stage];
                         const isCurrent = stage === currentStatus;

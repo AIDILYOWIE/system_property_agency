@@ -1,29 +1,20 @@
-import DashboardLayout from "@/Layouts/DashboardLayout";
-import { Plus, Share } from "lucide-react";
+import ResourceLayout from "@/Layouts/ResourceLayout";
 import InventoryTable from "./Partials/InventoryTable";
-import { router } from "@inertiajs/react";
 
-export default function Inventory({ properties, filters }: { properties: any, filters: any }) {
+export default function Inventory({ properties, filters }: { properties: any; filters: any }) {
     return (
-        <DashboardLayout
+        <ResourceLayout
             pageTitle="Inventory"
-            pageDescription="Manage your property listings, track stale properties, and monitor performance."
-            action={
-                <div className="flex gap-2">
-                    <button className="btn btn-secondary">
-                        <Share size={18} />
-                        Export
-                    </button>
-                    <button onClick={() => router.visit(route('inventory.add'))} className="btn btn-primary">
-                        <Plus size={18} />
-                        Add Property
-                    </button>
-                </div>
-            }
+            pageDescription="Track property listings, monitor performance, and spot stale inventory."
+            exportAction
+            createAction={{
+                label: "Add",
+                permission: "inventory.create",
+                href: route("inventory.add"),
+            }}
+            contentClassName="flex flex-col space-y-4 sm:space-y-6 pt-1 sm:pt-2"
         >
-            <div className="flex flex-col h-full space-y-6 pt-2">
-                <InventoryTable properties={properties} initialFilters={filters} />
-            </div>
-        </DashboardLayout>
+            <InventoryTable properties={properties} initialFilters={filters} />
+        </ResourceLayout>
     );
 }

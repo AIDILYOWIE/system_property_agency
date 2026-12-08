@@ -1,5 +1,6 @@
 "use client"
 
+import { type ReactNode } from "react"
 import { createColumnHelper } from "@tanstack/react-table"
 import { type DataTableFeatures } from "@/Components/ui/table-data-features"
 import { cn } from "@/lib/utils"
@@ -14,27 +15,29 @@ import {
 } from "@/Components/ui/dropdown-menu"
 import { Button } from "@/Components/ui/button"
 import { toast } from "@/Components/ui/toast"
+import { Can, useAccess } from "@/lib/access"
+import { router } from "@inertiajs/react"
+import { formatCurrency } from "@/lib/format"
 
 export type PropertyStatus = "available" | "sold" | "rented" | "draft"
 
 export type PropertyData = {
     id: string
     title: string
-    location: string
+    address: string
     price: number
     currency: "IDR" | "USD"
     category: "Villa" | "Land" | "Commercial" | "Premium House"
     listingType: "For Sale" | "For Rent"
     status: PropertyStatus
+    visibility?: "published" | "draft"
     leads: number
     days_on_market: number
     thumbnail: string
     missing_publish_requirements: string[]
 }
 
-import { formatCurrency } from "@/lib/format"
-
-const getStatusColor = (status: PropertyStatus) => {
+export const getStatusColor = (status: PropertyStatus) => {
     switch (status) {
         case "available":
             return "bg-status-available"
@@ -49,14 +52,163 @@ const getStatusColor = (status: PropertyStatus) => {
     }
 }
 
+export const isStaleProperty = (days: number, leads: number): boolean =>
+    days >= 60 && leads === 0
 
-const performance = (days: number, leads: number) => {
-    if (days >= 60 && leads == 0) {
-        return true
-    } else {
-        false
+export const PropertyThumbnail = ({
+    thumbnail,
+    title,
+    className,
+}: {
+    thumbnail?: string
+    title: string
+    className?: string
+}) => (
+    <div
+        className={cn(
+            "w-12 h-12 rounded-lg bg-border-base overflow-hidden flex-shrink-0 relative border border-border-base/50",
+            className
+        )}
+    >
+        {thumbnail ? (
+            <img
+                src={thumbnail}
+                alt={title}
+                className="w-full h-full object-cover"
+            />
+        ) : (
+            <div className="w-full h-full flex items-center justify-center text-text-muted bg-canvas">
+                <Grid size={20} />
+            </div>
+        )}
+    </div>
+)
+
+export const ListingTypeBadge = ({
+    listingType,
+}: {
+    listingType: PropertyData["listingType"]
+}) => (
+    <span
+        className={cn(
+            "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider whitespace-nowrap",
+            listingType === "For Sale"
+                ? "bg-blue-50 text-blue-600 border border-blue-100"
+                : "bg-purple-50 text-purple-600 border border-purple-100"
+        )}
+    >
+        {listingType}
+    </span>
+)
+
+export const InventoryActionsMenu = ({
+    prop,
+    fallback = null,
+}: {
+    prop: PropertyData
+    fallback?: ReactNode
+}) => {
+    const { can } = useAccess()
+    const isDraft = prop.visibility === "draft"
+    const visibleActions = isDraft
+        ? ["inventory.toggle_visibility", "inventory.edit"]
+        : ["inventory.toggle_visibility", "inventory.generate_dossier", "inventory.view_detail", "inventory.edit"]
+
+    if (!can(visibleActions)) {
+        return <>{fallback}</>
     }
+
+    return (
+        <div
+            className="flex items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+        >
+            <DropdownMenu>
+                <DropdownMenuTrigger
+                    className="w-8 h-8 rounded-lg border border-border-base flex items-center justify-center text-text-muted transition-colors focus:outline-none data-[state=open]:bg-primary-50 data-[state=open]:text-primary outline-none"
+                    title="More Options"
+                >
+                    <MoreHorizontal size={14} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48 font-sans">
+                    {/* Toggle Publish/Draft */}
+                    <Can do="inventory.toggle_visibility">
+                        <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={(e) => {
+                                e.preventDefault()
+
+                                if (isDraft && prop.missing_publish_requirements?.length > 0) {
+                                    toast.add({
+                                        title: "Tidak Dapat Mempublikasikan",
+                                        description: `Harap lengkapi data wajib berikut: ${prop.missing_publish_requirements.join(", ")}.`,
+                                        type: "error",
+                                    })
+                                    return
+                                }
+
+                                router.patch(
+                                    `/inventory/${prop.id}/visibility`,
+                                    {
+                                        visibility: isDraft ? "published" : "draft",
+                                    },
+                                    { preserveScroll: true }
+                                )
+                            }}
+                        >
+                            <Upload className="mr-2 h-4 w-4" />
+                            <span>{isDraft ? "Publish to Public" : "Hide to Draft"}</span>
+                        </DropdownMenuItem>
+                    </Can>
+
+                    {!isDraft && (
+                        <>
+                            <Can do="inventory.generate_dossier">
+                                <DropdownMenuItem
+                                    className="cursor-pointer"
+                                    onClick={() => router.visit(`/inventory/detail/${prop.id}`)}
+                                >
+                                    <Link2 className="mr-2 h-4 w-4" />
+                                    <span>Copy Secret Link</span>
+                                </DropdownMenuItem>
+                            </Can>
+                            <Can do="inventory.view_detail">
+                                <DropdownMenuItem
+                                    className="cursor-pointer"
+                                    onClick={() => router.visit(`/inventory/detail/${prop.id}`)}
+                                >
+                                    <Eye className="mr-2 h-4 w-4" />
+                                    <span>View Analytics</span>
+                                </DropdownMenuItem>
+                            </Can>
+                        </>
+                    )}
+
+                    <Can do="inventory.edit">
+                        <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={() => {
+                                router.visit(`/inventory/edit/${prop.id}`)
+                            }}
+                        >
+                            <Edit2 className="mr-2 h-4 w-4" />
+                            <span>Edit Property</span>
+                        </DropdownMenuItem>
+                    </Can>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
+    )
 }
+
+const InventoryActionsCell = ({ prop }: { prop: PropertyData }) => (
+    <div className="flex items-center justify-center gap-2 px-6 py-4 w-max h-full">
+        <InventoryActionsMenu
+            prop={prop}
+            fallback={<span className="text-xs text-text-muted">—</span>}
+        />
+    </div>
+)
 
 const columnHelper = createColumnHelper<DataTableFeatures, PropertyData>()
 
@@ -69,29 +221,25 @@ export const columns = columnHelper.columns([
             </div>
         ),
         cell: (info: any) => {
-            const prop = info.row.original
+            const prop = info.row.original as PropertyData
+            const stale = isStaleProperty(prop.days_on_market, prop.leads)
+
             return (
                 <div className="flex items-center gap-4 px-6 py-4">
-                    <div className="w-12 h-12 rounded-lg bg-border-base overflow-hidden flex-shrink-0 relative border border-border-base/50">
-                        {prop.thumbnail ? (
-                            <img
-                                src={prop.thumbnail}
-                                alt={prop.title}
-                                className="w-full h-full object-cover"
-                            />
-                        ) : (
-                            <div className="w-full h-full flex items-center justify-center text-text-muted bg-canvas">
-                                <Grid size={20} />
-                            </div>
-                        )}
-                    </div>
-                    <div className="flex flex-col">
-                        <p className="font-semibold text-text-primary mb-0.5 transition-colors line-clamp-1">
+                    <PropertyThumbnail thumbnail={prop.thumbnail} title={prop.title} />
+                    <div className="flex flex-col min-w-0">
+                        <p className="font-semibold text-text-primary mb-0.5 transition-colors line-clamp-1 max-w-[200px] xl:max-w-[280px]">
                             {prop.title}
                         </p>
+                        {prop.address && (
+                            <p className="flex items-center gap-1 text-xs text-text-muted truncate max-w-[200px] xl:max-w-[280px]">
+                                <MapPin size={12} className="flex-shrink-0" />
+                                <span className="truncate">{prop.address}</span>
+                            </p>
+                        )}
                     </div>
-                    {performance(prop.days_on_market, prop.leads) && (
-                        <AlertTriangle size={18} className="text-danger" />
+                    {stale && (
+                        <AlertTriangle size={18} className="text-danger flex-shrink-0" />
                     )}
                 </div>
             )
@@ -109,7 +257,7 @@ export const columns = columnHelper.columns([
             </Button>
         ),
         cell: (info: any) => (
-            <div className="px-6 py-4 font-semibold text-text-primary">
+            <div className="px-6 py-4 font-semibold text-text-primary whitespace-nowrap">
                 {formatCurrency(info.getValue(), info.row.original.currency)}
             </div>
         ),
@@ -121,7 +269,7 @@ export const columns = columnHelper.columns([
             </div>
         ),
         cell: (info: any) => (
-            <div className="px-6 py-4 text-text-muted font-medium text-[13px]">
+            <div className="px-6 py-4 text-text-muted font-medium text-[13px] whitespace-nowrap">
                 {info.getValue()}
             </div>
         ),
@@ -134,16 +282,7 @@ export const columns = columnHelper.columns([
         ),
         cell: (info: any) => (
             <div className="px-6 py-4">
-                <span
-                    className={cn(
-                        "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider",
-                        info.getValue() === "For Sale"
-                            ? "bg-blue-50 text-blue-600 border border-blue-100"
-                            : "bg-purple-50 text-purple-600 border border-purple-100"
-                    )}
-                >
-                    {info.getValue()}
-                </span>
+                <ListingTypeBadge listingType={info.getValue()} />
             </div>
         ),
     }),
@@ -155,18 +294,18 @@ export const columns = columnHelper.columns([
             </div>
         ),
         cell: (info: any) => {
-            const prop = info.row.original
+            const prop = info.row.original as PropertyData
+            const stale = isStaleProperty(prop.days_on_market, prop.leads)
 
             return (
-                <div className={`px-6 py-4 flex items-center jutify-start gap-2 ${performance(prop.days_on_market, prop.leads) ? "text-danger" : "text-text-muted"}`}>
-
-                    <div className="flex flex-col ">
-                        <h2 className={" font-medium text-[13px]"}>
+                <div className={cn("px-6 py-4 flex items-center justify-start gap-2 whitespace-nowrap", stale ? "text-danger" : "text-text-muted")}>
+                    <div className="flex flex-col text-text-primary">
+                        <span className="font-medium text-[13px]">
                             {prop.days_on_market} Days
-                        </h2>
-                        <h2 className={" font-medium text-[13px]"}>
+                        </span>
+                        <span className="font-medium text-[13px]">
                             {prop.leads} Leads
-                        </h2>
+                        </span>
                     </div>
                 </div>
             )
@@ -179,73 +318,6 @@ export const columns = columnHelper.columns([
                 Action
             </div>
         ),
-        cell: (info: any) => {
-            const isDraft = info.row.original.visibility === "draft"
-            return (
-                <div
-                    className="flex items-center justify-center gap-2 px-6 py-4 w-max h-full"
-                    onClick={(e) => e.stopPropagation()}
-                >
-                    <DropdownMenu>
-                        <DropdownMenuTrigger
-                            className="w-8 h-8 rounded-lg border border-border-base flex items-center justify-center text-text-muted transition-colors focus:outline-none data-[state=open]:bg-primary-50 data-[state=open]:text-primary outline-none"
-                            title="More Options"
-                        >
-                            <MoreHorizontal size={14} />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-48 font-sans">
-                            {/* Toggle Publish/Draft */}
-                            <DropdownMenuItem
-                                className="cursor-pointer"
-                                onClick={(e) => {
-                                    e.preventDefault();
-
-                                    const prop = info.row.original;
-                                    if (isDraft && prop.missing_publish_requirements?.length > 0) {
-                                        toast.add({
-                                            title: "Tidak Dapat Mempublikasikan",
-                                            description: `Harap lengkapi data wajib berikut: ${prop.missing_publish_requirements.join(", ")}.`,
-                                            type: 'error'
-                                        });
-                                        return;
-                                    }
-
-                                    import("@inertiajs/react").then(({ router }) => {
-                                        router.patch(`/inventory/${prop.id}/visibility`, {
-                                            visibility: isDraft ? 'published' : 'draft'
-                                        }, { preserveScroll: true });
-                                    });
-                                }}
-                            >
-                                <Upload className="mr-2 h-4 w-4" />
-                                <span>{isDraft ? "Publish to Public" : "Hide to Draft"}</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            {!isDraft && (
-                                <>
-                                    <DropdownMenuItem className="cursor-pointer">
-                                        <Link2 className="mr-2 h-4 w-4" />
-                                        <span>Copy Secret Link</span>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem className="cursor-pointer">
-                                        <Eye className="mr-2 h-4 w-4" />
-                                        <span>View Analytics</span>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuSeparator />
-                                </>
-                            )}
-                            <DropdownMenuItem className="cursor-pointer" onClick={() => {
-                                import("@inertiajs/react").then(({ router }) => {
-                                    router.visit(`/inventory/edit/${info.row.original.id}`);
-                                });
-                            }}>
-                                <Edit2 className="mr-2 h-4 w-4" />
-                                <span>Edit Property</span>
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-            )
-        },
+        cell: (info: any) => <InventoryActionsCell prop={info.row.original} />,
     }),
 ])

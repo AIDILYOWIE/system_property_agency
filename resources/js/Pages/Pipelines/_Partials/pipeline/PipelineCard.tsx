@@ -40,12 +40,13 @@ function PipelineCardComponent<T extends PipelineItem>({
             }
             onDragEnd={canDrag ? onDragEnd : undefined}
             className={cn(
-                "bg-white rounded-xl border transition-all duration-200",
+                "bg-white rounded-xl border transition-all duration-200 w-full",
                 canDrag && "cursor-grab active:cursor-grabbing hover:border-primary/20",
                 !canDrag && variant === "compact" && !isShadow && "cursor-default",
                 variant === "compact" && "border-border-base select-none",
                 isLocked && !isShadow && "opacity-60 grayscale-[0.3]",
-                variant === "full" && "flex items-center gap-4 px-5 py-4",
+                variant === "full" &&
+                    "flex flex-col gap-3 p-4 border-border-base sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-4",
                 isDragging && !isShadow && "hidden",
                 isShadow && "opacity-40 pointer-events-none scale-[0.98] shadow-sm bg-white inset-0"
             )}

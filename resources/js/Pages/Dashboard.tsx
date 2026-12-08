@@ -2,7 +2,9 @@ import DashboardLayout from '@/Layouts/DashboardLayout';
 import { TrendingUp, Clock, AlertTriangle, ArrowUpRight, PieChart } from 'lucide-react';
 import { memo, useMemo, type FC } from 'react';
 import { Link, router } from '@inertiajs/react';
+import { Can } from '@/lib/access';
 import Chart from '@/Components/Chart';
+import type { DailyLeadData } from '@/Components/Chart';
 import InventoryStatusChart from '@/Components/InventoryStatusChart';
 import PropertyListingCard from '@/Components/PropertyListingCard';
 import type { PropertyListingItem } from '@/Components/PropertyListingCard';
@@ -37,6 +39,13 @@ export interface InventoryHealth {
     }[];
 }
 
+export interface InventoryStatus {
+    available: number;
+    rented: number;
+    sold: number;
+    draft: number;
+}
+
 export interface DashboardMetrics {
     moneyOnTable?: MoneyOnTableMetrics;
     leaseExpiringSoon: number;
@@ -45,6 +54,8 @@ export interface DashboardMetrics {
     inventoryHealth?: InventoryHealth;
     performanceTransaction?: PerformanceDataItem[];
     newListings?: PropertyListingItem[];
+    inventoryStatus?: InventoryStatus;
+    propertyLead?: DailyLeadData[];
 }
 
 interface KPICardProps {
@@ -106,7 +117,7 @@ const KPICard: FC<KPICardProps> = memo(({
     return (
         <div
             onClick={handleCardClick}
-            className={`card group cursor-pointer transition-all duration-300 relative overflow-hidden border
+            className={`card group cursor-pointer transition-all duration-300 relative overflow-hidden border h-full flex flex-col justify-between
             ${isPrimary
                     ? 'bg-primary border-primary hover:shadow-lg hover:shadow-primary/20'
                     : 'bg-surface border-border-base hover:shadow-dropdown hover:border-gray-300'
@@ -187,23 +198,17 @@ export default function Dashboard({ metrics }: { metrics: DashboardMetrics }) {
         : 'Belum ada data (30 hari terakhir)';
 
 
-    const openSlotPurchase = useMemo(() => [
-        { day: 'S', leads: 20, type: 'actual' as const },
-        { day: 'M', leads: 35, type: 'actual' as const },
-        { day: 'T', leads: 1, type: 'actual' as const },
-        { day: 'W', leads: 4, type: 'projected' as const },
-        { day: 'T', leads: 5, type: 'projected' as const },
-        { day: 'F', leads: 11, type: 'projected' as const },
-        { day: 'S', leads: 8, type: 'projected' as const },
-    ], []);
+    const propertyLeadData = useMemo<DailyLeadData[]>(
+        () => metrics?.propertyLead ?? [],
+        [metrics?.propertyLead],
+    );
 
-    // TODO: replace with real props from Inertia controller
-    const inventoryData = {
-        rented: 10,
-        sold: 20,
-        available: 80,
-        draft: 20,
-    };
+    const inventoryData = useMemo(() => ({
+        rented: metrics?.inventoryStatus?.rented ?? 0,
+        sold: metrics?.inventoryStatus?.sold ?? 0,
+        available: metrics?.inventoryStatus?.available ?? 0,
+        draft: metrics?.inventoryStatus?.draft ?? 0,
+    }), [metrics?.inventoryStatus]);
 
     const newListings = useMemo<PropertyListingItem[]>(
         () => metrics?.newListings ?? [],
@@ -215,89 +220,107 @@ export default function Dashboard({ metrics }: { metrics: DashboardMetrics }) {
             pageTitle="Dashboard"
             pageDescription="Actionable metrics for Chris Property Signature"
         >
+            <Can
+                do={['crm.view_all', 'inventory.view_all']}
+                fallback={
+                    <div className="bg-surface border border-border-base rounded-2xl p-8 text-center">
+                        <p className="text-sm font-semibold text-text-primary">
+                            Selamat datang di Chris Property Signature
+                        </p>
+                        <p className="text-xs text-text-muted mt-1">
+                            Gunakan menu navigasi di sebelah kiri untuk mengakses modul kerja sesuai peran Anda.
+                        </p>
+                    </div>
+                }
+            >
+                {/* ── Unified Dense Bento Grid ─────────────────────────── */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 grid-flow-dense">
+                    {/* 1. Money on the Table (1 col — CRM) */}
+                    <Can do="crm.view_all">
+                        <KPICard
+                            title="Money on the Table"
+                            value={kpiMetrics.moneyOnTableValue}
+                            formatType="compact-currency"
+                            description="Leads currently in Viewing or Negotiation stage"
+                            icon={TrendingUp}
+                            designVariant="primary"
+                            action="View Pipelines"
+                            actionHref="/pipelines"
+                        />
+                    </Can>
 
+                    {/* 2. Lease Expiring Soon Alert (1 col — Inventory) */}
+                    <Can do="inventory.view_all">
+                        <KPICard
+                            title="Lease Expiring Soon"
+                            value={kpiMetrics.leaseExpiringSoon}
+                            description="Kontrak sewa properti akan berakhir dalam <= 30 hari"
+                            icon={Clock}
+                            iconBg="bg-warning/10"
+                            iconColor="text-warning"
+                            designVariant="secondary"
+                            action="View Expiring Leases"
+                            actionHref="/inventory?listingType=For+Rent&status=rented"
+                        />
+                    </Can>
 
-            {/* ── Actionable Metrics Bento Grid ────────────────────── */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-                {/* 1. Money on the Table (Primary Variant) */}
-                <KPICard
-                    title="Money on the Table"
-                    value={kpiMetrics.moneyOnTableValue}
-                    formatType="compact-currency"
-                    // customTooltip={moneyOnTableTooltip}
-                    description={"Leads currently in Viewing or Negotiation stage"}
-                    icon={TrendingUp}
-                    designVariant="primary"
-                    action="View Pipelines"
-                    actionHref="/pipelines"
-                />
+                    {/* 3. Conversion Snapshot (1 col — CRM) */}
+                    <Can do="crm.view_all">
+                        <KPICard
+                            title="Conversion Snapshot"
+                            value={conversionSnapshot.displayLabel}
+                            description={conversionDescription}
+                            customTooltip={conversionTooltip}
+                            icon={PieChart}
+                            iconBg="bg-success/10"
+                            iconColor="text-success"
+                            designVariant="secondary"
+                            action="View CRM"
+                            actionHref="/customer"
+                        />
+                    </Can>
 
-                {/* 2. Lease Expiring Soon Alert */}
-                <KPICard
-                    title="Lease Expiring Soon"
-                    value={kpiMetrics.leaseExpiringSoon}
-                    description="Kontrak sewa properti akan berakhir dalam <= 30 hari"
-                    icon={Clock}
-                    iconBg="bg-warning/10"
-                    iconColor="text-warning"
-                    designVariant="secondary"
-                    action="View Expiring Leases"
-                    actionHref="/inventory?listingType=For+Rent&status=rented"
-                />
+                    {/* 4. Inventory Health (1 col — Inventory) */}
+                    <Can do="inventory.view_all">
+                        <KPICard
+                            title="Inventory Health"
+                            value={kpiMetrics.inventoryHealth}
+                            description="Listings on market >60 days with zero leads (Stale)"
+                            icon={AlertTriangle}
+                            iconBg="bg-danger/10"
+                            iconColor="text-danger"
+                            designVariant="secondary"
+                            action="Review Stale Listings"
+                            actionHref={route('inventory') + '?stale=true'}
+                        />
+                    </Can>
 
-                {/* 3. Conversion Snapshot — real WON vs LOST ratio (PRD §5 Metric 6) */}
-                <KPICard
-                    title="Conversion Snapshot"
-                    value={conversionSnapshot.displayLabel}
-                    description={conversionDescription}
-                    customTooltip={conversionTooltip}
-                    icon={PieChart}
-                    iconBg="bg-success/10"
-                    iconColor="text-success"
-                    designVariant="secondary"
-                    action="View CRM"
-                    actionHref="/customer"
-                />
+                    {/* 5. Performance Transaction Chart (2 cols — CRM) */}
+                    <Can do="crm.view_all">
+                        <GroupColumnChart data={metrics?.performanceTransaction ?? []} />
+                    </Can>
 
-                {/* 4. Inventory Health — stale listings (PRD Section 5 Metric 5) */}
-                <KPICard
-                    title="Inventory Health"
-                    value={kpiMetrics.inventoryHealth}
-                    description="Listings on market >60 days with zero leads (Stale)"
-                    icon={AlertTriangle}
-                    iconBg="bg-danger/10"
-                    iconColor="text-danger"
-                    designVariant="secondary"
-                    action="Review Stale Listings"
-                    actionHref={route('inventory') + '?stale=true'}
-                />
-            </div>
+                    {/* 6. Property Lead Chart (2 cols — Inventory) */}
+                    <Can do="inventory.view_all">
+                        <Chart data={propertyLeadData} title="Property Lead" />
+                    </Can>
 
-            {/* ── Analytics & Secondary Widgets ────────────────────── */}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-                {/* Bar Charts — each spans 2 cols on xl */}
-                <GroupColumnChart data={metrics?.performanceTransaction ?? []} />
-                <Chart data={openSlotPurchase} title="Property Lead" />
-            </div>
-
-            {/* ── Inventory Status + New Listings + Lease Expiring ─── */}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-                <PropertyListingCard
-                    className='col-span-1 md:col-span-2 xl:col-span-2'
-                    listings={newListings}
-                    viewAllHref="/admin/properties"
-                />
-                <LeaseExpiringCard
-                    className='col-span-1 md:col-span-2 xl:col-span-2'
-                    leases={metrics?.expiringLeasesList || []}
-                    viewAllHref="/inventory?listingType=For+Rent&status=rented"
-                />
-            </div>
-            <div className='grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-6' >
-                <InventoryStatusChart className='col-span-1' data={inventoryData} />
-
-            </div>
-
+                    {/* 7. New Listings & Lease Expiring Lists + Inventory Status */}
+                    <Can do="inventory.view_all">
+                        <PropertyListingCard
+                            className="col-span-1 sm:col-span-2 h-full"
+                            listings={newListings}
+                            viewAllHref="/inventory"
+                        />
+                        <LeaseExpiringCard
+                            className="col-span-1 sm:col-span-2 h-full"
+                            leases={metrics?.expiringLeasesList || []}
+                            viewAllHref="/inventory?listingType=For+Rent&status=rented"
+                        />
+                        <InventoryStatusChart className="col-span-1 h-full" data={inventoryData} />
+                    </Can>
+                </div>
+            </Can>
         </DashboardLayout>
     );
 }
