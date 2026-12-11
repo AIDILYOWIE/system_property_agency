@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from "react";
-import { router } from "@inertiajs/react";
+import { useState, useEffect, useRef, useMemo } from "react";
+import { router, usePage } from "@inertiajs/react";
 import { Search, MapPin, AlertTriangle } from "lucide-react";
 import ResourceLayout from "@/Layouts/ResourceLayout";
 import { DataTable } from "@/Components/ui/data-table";
@@ -16,6 +16,11 @@ import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/format";
 import { useAccess } from "@/lib/access";
 import AssigneeBadge from "@/Components/AssigneeBadge";
+import AssigneeFilterSelect, {
+    ALL_PICS_VALUE,
+    canFilterByAssignee,
+} from "@/Components/AssigneeFilterSelect";
+import type { AssigneeOption, PageProps } from "@/types";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -38,6 +43,7 @@ type FilterState = {
     status: string | null;
     visibility: string | null;
     partnership: string | null;
+    assignee: string;
 };
 
 interface InventoryTableProps {
@@ -46,6 +52,7 @@ interface InventoryTableProps {
         links: any[]; // Pagination links
     };
     initialFilters: any;
+    assigneeOptions?: AssigneeOption[];
 }
 
 function InventoryMobileCard({ prop }: { prop: PropertyData }) {
@@ -128,8 +135,14 @@ function InventoryMobileCard({ prop }: { prop: PropertyData }) {
     );
 }
 
-export default function InventoryTable({ properties, initialFilters }: InventoryTableProps) {
+export default function InventoryTable({ properties, initialFilters, assigneeOptions = [] }: InventoryTableProps) {
     const { when } = useAccess();
+    const { auth } = usePage<PageProps>().props;
+    const showAssigneeFilter = canFilterByAssignee(auth?.user);
+    const extraAssignees = useMemo(
+        () => properties.data.map((p) => p.assignee),
+        [properties.data]
+    );
     const [filters, setFilters] = useState<FilterState>({
         search: initialFilters?.search || "",
         category: initialFilters?.category || "All Categories",
@@ -137,6 +150,7 @@ export default function InventoryTable({ properties, initialFilters }: Inventory
         status: initialFilters?.status || "All Status",
         visibility: initialFilters?.visibility || "All Visibilities",
         partnership: initialFilters?.partnership || "All Partnerships",
+        assignee: initialFilters?.assignee || ALL_PICS_VALUE,
     });
 
     // Helper to fetch data via Inertia
@@ -181,6 +195,7 @@ export default function InventoryTable({ properties, initialFilters }: Inventory
         filters.status !== "All Status",
         filters.visibility !== "All Visibilities",
         filters.partnership !== "All Partnerships",
+        showAssigneeFilter && filters.assignee !== ALL_PICS_VALUE,
     ].filter(Boolean).length;
 
     return (
@@ -290,6 +305,23 @@ export default function InventoryTable({ properties, initialFilters }: Inventory
                                     </Select>
                                 </div>
                             </DropdownMenuGroup>
+
+                            {/* PIC / Agent (all_data / Super Admin only) */}
+                            {showAssigneeFilter && (
+                                <DropdownMenuGroup className="pb-1 sm:col-span-2">
+                                    <DropdownMenuLabel className="text-text-muted uppercase tracking-wider text-[10px] px-0 pb-1.5 pt-0">
+                                        PIC / Agent
+                                    </DropdownMenuLabel>
+                                    <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                                        <AssigneeFilterSelect
+                                            value={filters.assignee}
+                                            onChange={(val) => handleFilterChange("assignee", val)}
+                                            options={assigneeOptions}
+                                            extraAssignees={extraAssignees}
+                                        />
+                                    </div>
+                                </DropdownMenuGroup>
+                            )}
 
                         </DropdownMenuContent>
                     </DropdownMenu>

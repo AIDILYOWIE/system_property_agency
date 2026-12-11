@@ -3,6 +3,10 @@
 namespace App\Support;
 
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 final class Assignment
@@ -83,6 +87,43 @@ final class Assignment
         }
 
         return null;
+    }
+
+    /**
+     * Apply optional PIC/assignee filtering safely for all_data users,
+     * guarding PostgreSQL uuid columns against sentinel or malformed strings.
+     *
+     * @template TModel of Model
+     * @param  Builder<TModel>|Relation<TModel, Model, mixed>  $query
+     */
+    public static function applyAssigneeFilter(
+        Builder|Relation $query,
+        ?User $actor,
+        mixed $assignee,
+        string $column = 'assigned_to_user_id',
+    ): void {
+        if (! Access::hasAllDataScope($actor) || ! is_string($assignee)) {
+            return;
+        }
+
+        $value = trim($assignee);
+        if ($value === '' || $value === 'All PICs' || strcasecmp($value, 'all') === 0) {
+            return;
+        }
+
+        if ($value === 'unassigned') {
+            $query->whereNull($column);
+
+            return;
+        }
+
+        if (! Str::isUuid($value)) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $query->where($column, $value);
     }
 
     /**

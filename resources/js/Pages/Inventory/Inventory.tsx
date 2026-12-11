@@ -1,7 +1,16 @@
 import ResourceLayout from "@/Layouts/ResourceLayout";
+import type { AssigneeOption } from "@/types";
 import InventoryTable from "./Partials/InventoryTable";
 
-export default function Inventory({ properties, filters }: { properties: any; filters: any }) {
+export default function Inventory({
+    properties,
+    filters,
+    assigneeOptions = [],
+}: {
+    properties: any;
+    filters: any;
+    assigneeOptions?: AssigneeOption[];
+}) {
     return (
         <ResourceLayout
             pageTitle="Inventory"
@@ -14,7 +23,11 @@ export default function Inventory({ properties, filters }: { properties: any; fi
             }}
             contentClassName="flex flex-col space-y-4 sm:space-y-6 pt-1 sm:pt-2"
         >
-            <InventoryTable properties={properties} initialFilters={filters} />
+            <InventoryTable
+                properties={properties}
+                initialFilters={filters}
+                assigneeOptions={assigneeOptions}
+            />
         </ResourceLayout>
     );
 }

@@ -4,12 +4,36 @@ namespace App\Service;
 
 use App\Models\Property;
 use App\Models\Seller;
+use App\Models\User;
+use App\Support\Access;
 use App\Support\Assignment;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
 class SellerService
 {
+    /**
+     * Retrieve sellers visible to the current user based on role data_scope.
+     *
+     * @return Collection<int, Seller>
+     */
+    public function getAllSellers(?User $user = null): Collection
+    {
+        $query = Seller::with('assignedUser:id,name')->withCount([
+            'properties',
+            'properties as active_properties_count' => function ($subQuery) {
+                $subQuery->where(function ($nested) {
+                    $nested->whereNull('seller_pipeline_status')
+                        ->orWhereNotIn('seller_pipeline_status', ['listed', 'rejected']);
+                });
+            },
+        ])->latest();
+
+        Access::scopeVisibleTo($query, $user ?? Auth::user(), 'sellers');
+
+        return $query->get();
+    }
     /**
      * Create a new seller with specific business logic.
      *
@@ -47,6 +71,8 @@ class SellerService
      */
     public function updateSeller(Seller $seller, array $data): Seller
     {
+        Access::authorizeRecord(Auth::user(), $seller);
+
         $cleanPhone = $this->formatPhone($data['phone'] ?? '');
 
         if (Seller::where('phone', $cleanPhone)->where('id', '!=', $seller->id)->exists()) {
@@ -81,6 +107,8 @@ class SellerService
      */
     public function updateNotes(Seller $seller, ?string $notes): Seller
     {
+        Access::authorizeRecord(Auth::user(), $seller);
+
         $seller->update(['notes' => $notes]);
 
         return $seller;
@@ -110,6 +138,8 @@ class SellerService
      */
     public function addProperty(Seller $seller, array $data): Property
     {
+        Access::authorizeRecord(Auth::user(), $seller);
+
         // Duplicate check: same seller + same title
         $exists = $seller->properties()
             ->whereRaw('LOWER(title) = ?', [strtolower($data['title'])])
@@ -146,13 +176,16 @@ class SellerService
      *
      * @return \Illuminate\Database\Eloquent\Collection
      */
-    public function getUnassignedProperties()
+    public function getUnassignedProperties(?User $user = null)
     {
-        return Property::whereNull('seller_id')
-            ->with('mainImage')
+        $query = Property::whereNull('seller_id')
+            ->with(['mainImage', 'assignedUser:id,name'])
             ->withCount('inquiries')
-            ->latest()
-            ->get();
+            ->latest();
+
+        Access::scopeVisibleTo($query, $user ?? Auth::user(), 'properties');
+
+        return $query->get();
     }
 
     /**
@@ -165,6 +198,10 @@ class SellerService
      */
     public function assignProperty(Seller $seller, Property $property): Property
     {
+        $actor = Auth::user();
+        Access::authorizeRecord($actor, $seller);
+        Access::authorizeRecord($actor, $property);
+
         abort_if($property->seller_id !== null, 422, 'Properti ini sudah memiliki seller.');
 
         $property->update([

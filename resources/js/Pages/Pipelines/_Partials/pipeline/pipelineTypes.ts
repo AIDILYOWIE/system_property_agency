@@ -1,3 +1,5 @@
+import type { AssigneeInfo } from "@/types";
+
 // ─── Pipeline Types ─────────────────────────────────────────────────────────────
 // Single source of truth for all US 2.2 pipeline types.
 
@@ -28,6 +30,8 @@ export interface PipelineItem {
     /** "buyer" or "renter" — determines pipeline copy */
     customerType: "buyer" | "renter";
     source: string;
+    assigned_to_user_id?: string | null;
+    assignee?: AssigneeInfo | null;
     createdAt: string;
     lastContacted?: string;
 }

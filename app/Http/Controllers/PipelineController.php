@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Service\BuyerPipelineService;
 use App\Service\PropertyPipelineService;
 use App\Support\Access;
+use App\Support\Assignment;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -23,21 +24,23 @@ class PipelineController extends Controller
 
     public function index(Request $request)
     {
+        $user = $request->user();
         ['activeTab' => $activeTab, 'canBuyer' => $canBuyer, 'canProperty' => $canProperty] =
-            Access::resolvePipelineView($request->user(), $request->query('tab', 'buyer'));
+            Access::resolvePipelineView($user, $request->query('tab', 'buyer'));
 
         return Inertia::render('Pipelines/Index', [
-            'activeTab'     => $activeTab,
-            'buyerLeads'    => ! $canBuyer
+            'activeTab'       => $activeTab,
+            'assigneeOptions' => Access::hasAllDataScope($user) ? Assignment::activeUsers() : [],
+            'buyerLeads'      => ! $canBuyer
                 ? []
                 : ($activeTab === 'buyer'
-                    ? fn() => $this->buyerPipelineService->getLeads()
-                    : Inertia::lazy(fn() => $this->buyerPipelineService->getLeads())),
-            'propertyLeads' => ! $canProperty
+                    ? fn() => $this->buyerPipelineService->getLeads($user)
+                    : Inertia::lazy(fn() => $this->buyerPipelineService->getLeads($user))),
+            'propertyLeads'   => ! $canProperty
                 ? []
                 : ($activeTab === 'property'
-                    ? fn() => $this->propertyPipelineService->getKanbanData()
-                    : Inertia::lazy(fn() => $this->propertyPipelineService->getKanbanData())),
+                    ? fn() => $this->propertyPipelineService->getKanbanData($user)
+                    : Inertia::lazy(fn() => $this->propertyPipelineService->getKanbanData($user))),
         ]);
     }
 }

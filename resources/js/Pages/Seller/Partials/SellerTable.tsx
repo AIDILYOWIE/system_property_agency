@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { router } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import { Building2, Phone, Search } from "lucide-react";
 import ResourceLayout from "@/Layouts/ResourceLayout";
 import { DataTable } from "@/Components/ui/data-table";
@@ -15,6 +15,12 @@ import {
 import { Input } from "@/Components/ui/input";
 import { useAccess } from "@/lib/access";
 import AssigneeBadge from "@/Components/AssigneeBadge";
+import AssigneeFilterSelect, {
+    ALL_PICS_VALUE,
+    canFilterByAssignee,
+    matchesAssigneeFilter,
+} from "@/Components/AssigneeFilterSelect";
+import type { AssigneeOption, PageProps } from "@/types";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -33,6 +39,7 @@ import {
 
 type FilterState = {
     source: string;
+    assignee: string;
 };
 
 // ─── Mobile Card ──────────────────────────────────────────────────────────────
@@ -109,12 +116,25 @@ const SellerMobileCard = memo(function SellerMobileCard({
 
 // ─── SellerTable Component ────────────────────────────────────────────────────
 
-export default function SellerTable({ data }: { data: SellerData[] }) {
+export default function SellerTable({
+    data,
+    assigneeOptions = [],
+}: {
+    data: SellerData[];
+    assigneeOptions?: AssigneeOption[];
+}) {
     const { when } = useAccess();
+    const { auth } = usePage<PageProps>().props;
+    const showAssigneeFilter = canFilterByAssignee(auth?.user);
+    const extraAssignees = useMemo(
+        () => data.map((s) => s.assigned_user),
+        [data]
+    );
     const [searchInput, setSearchInput] = useState("");
     const [searchQuery, setSearchQuery] = useState("");
     const [filters, setFilters] = useState<FilterState>({
         source: "All Sources",
+        assignee: ALL_PICS_VALUE,
     });
 
     useEffect(() => {
@@ -130,10 +150,16 @@ export default function SellerTable({ data }: { data: SellerData[] }) {
             setFilters((prev) => ({ ...prev, source: val ?? "All Sources" })),
         []
     );
+    const setAssignee = useCallback(
+        (val: string) =>
+            setFilters((prev) => ({ ...prev, assignee: val || ALL_PICS_VALUE })),
+        []
+    );
 
     // ── Active filter count (for badge) ───────────────────────────────────────
     const activeCount = [
         filters.source !== "All Sources",
+        showAssigneeFilter && filters.assignee !== ALL_PICS_VALUE,
     ].filter(Boolean).length;
 
     // ── Client-side filtering (memoized) ──────────────────────────────────────
@@ -153,9 +179,13 @@ export default function SellerTable({ data }: { data: SellerData[] }) {
                 filters.source === "All Sources" ||
                 s.source.toLowerCase() === normalizedSource;
 
-            return matchesSearch && matchesSource;
+            const matchesPic =
+                !showAssigneeFilter ||
+                matchesAssigneeFilter(s.assigned_to_user_id, filters.assignee);
+
+            return matchesSearch && matchesSource && matchesPic;
         });
-    }, [data, filters.source, searchQuery]);
+    }, [data, filters.assignee, filters.source, searchQuery, showAssigneeFilter]);
 
     const handleRowClick = useMemo(
         () =>
@@ -226,6 +256,26 @@ export default function SellerTable({ data }: { data: SellerData[] }) {
                                     </Select>
                                 </div>
                             </DropdownMenuGroup>
+
+                            {/* PIC / Agent (all_data / Super Admin only) */}
+                            {showAssigneeFilter && (
+                                <DropdownMenuGroup className="pb-1">
+                                    <DropdownMenuLabel className="text-text-muted uppercase tracking-wider text-[10px] px-0 pb-1.5 pt-0">
+                                        PIC / Agent
+                                    </DropdownMenuLabel>
+                                    <div
+                                        onClick={(e) => e.stopPropagation()}
+                                        onKeyDown={(e) => e.stopPropagation()}
+                                    >
+                                        <AssigneeFilterSelect
+                                            value={filters.assignee}
+                                            onChange={setAssignee}
+                                            options={assigneeOptions}
+                                            extraAssignees={extraAssignees}
+                                        />
+                                    </div>
+                                </DropdownMenuGroup>
+                            )}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 }

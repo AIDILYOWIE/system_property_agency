@@ -1,7 +1,14 @@
 import ResourceLayout from "@/Layouts/ResourceLayout";
+import type { AssigneeOption } from "@/types";
 import CustomerTable from "./_Partials/CustomerTable";
 
-export default function Customer({ customers }: { customers: any[] }) {
+export default function Customer({
+    customers,
+    assigneeOptions = [],
+}: {
+    customers: any[];
+    assigneeOptions?: AssigneeOption[];
+}) {
     return (
         <ResourceLayout
             pageTitle="Customers"
@@ -14,7 +21,7 @@ export default function Customer({ customers }: { customers: any[] }) {
             }}
             contentClassName="flex flex-col space-y-4 sm:space-y-6 pt-1 sm:pt-2"
         >
-            <CustomerTable data={customers} />
+            <CustomerTable data={customers} assigneeOptions={assigneeOptions} />
         </ResourceLayout>
     );
 }

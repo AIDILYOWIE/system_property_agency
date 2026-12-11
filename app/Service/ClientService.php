@@ -6,6 +6,8 @@ use App\Models\Client;
 use App\Models\Inquiry;
 use App\Models\Property;
 use App\Models\CustomerActivity;
+use App\Models\User;
+use App\Support\Access;
 use App\Support\Assignment;
 use Exception;
 use Illuminate\Support\Facades\Auth;
@@ -23,9 +25,14 @@ class ClientService
         //
     }
 
-    public function getAllCustomers()
+    public function getAllCustomers(?User $user = null)
     {
-        return Client::with(['inquiries.property', 'assignedUser:id,name'])->orderBy('last_active_at', 'desc')->get()->map(function ($client) {
+        $query = Client::with(['inquiries.property', 'assignedUser:id,name'])
+            ->orderBy('last_active_at', 'desc');
+
+        Access::scopeVisibleTo($query, $user ?? Auth::user(), 'customers');
+
+        return $query->get()->map(function ($client) {
             $statusWeight = [
                 'lost' => -1,
                 'new_lead' => 0,
@@ -97,6 +104,8 @@ class ClientService
                     'new_values' => ['title' => 'Lead masuk dari ' . ucwords(str_replace('-', ' ', $client->source))]
                 ]);
             } else {
+                Access::authorizeRecord(Auth::user(), $client);
+
                 $updates = ['last_active_at' => now()];
                 if (!empty($data['note'])) {
                     $updates['notes'] = $client->notes ? $client->notes . "\n" . $data['note'] : $data['note'];
@@ -143,9 +152,11 @@ class ClientService
         });
     }
 
-    public function getCustomerDetail($id)
+    public function getCustomerDetail($id, ?User $user = null)
     {
         $client = Client::with(['inquiries.property', 'inquiries.property.mainImage', 'assignedUser:id,name'])->findOrFail($id);
+
+        Access::authorizeRecord($user ?? Auth::user(), $client);
 
         $statusWeight = [
             'lost' => -1,
@@ -216,12 +227,15 @@ class ClientService
             'total_interaction' => $total_interaction,
         ];
     }
-    public function getAvailableProperties()
+    public function getAvailableProperties(?User $user = null)
     {
-        return Property::with('mainImage')
+        $query = Property::with('mainImage')
             ->where('status', 'available')
-            ->where('seller_pipeline_status', 'listed')
-            ->get()
+            ->where('seller_pipeline_status', 'listed');
+
+        Access::scopeVisibleTo($query, $user ?? Auth::user(), 'properties');
+
+        return $query->get()
             ->map(function ($prop) {
                 return [
                     'id' => $prop->id,
@@ -241,6 +255,7 @@ class ClientService
     {
         return DB::transaction(function () use ($id, $notes) {
             $client = Client::findOrFail($id);
+            Access::authorizeRecord(Auth::user(), $client);
             $oldNotes = $client->notes;
 
             if ($oldNotes !== $notes) {
@@ -261,6 +276,7 @@ class ClientService
     {
         return DB::transaction(function () use ($id, $data) {
             $client = Client::findOrFail($id);
+            Access::authorizeRecord(Auth::user(), $client);
 
             // 1. Format Phone
             $phone = preg_replace('/[^0-9]/', '', $data['phone']);
@@ -383,6 +399,7 @@ class ClientService
     {
         return DB::transaction(function () use ($id, $propertyIds) {
             $client = Client::findOrFail($id);
+            Access::authorizeRecord(Auth::user(), $client);
             $client->update(['last_active_at' => now()]);
 
             $query = Inquiry::where('customer_id', $id)->where('pipeline_status', 'new_lead');

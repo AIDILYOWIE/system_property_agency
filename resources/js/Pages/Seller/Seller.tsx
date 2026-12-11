@@ -1,8 +1,15 @@
 import ResourceLayout from "@/Layouts/ResourceLayout";
+import type { AssigneeOption } from "@/types";
 import SellerTable from "./Partials/SellerTable";
 import { type SellerData } from "./Partials/SellerColumn";
 
-export default function Seller({ sellers }: { sellers: SellerData[] }) {
+export default function Seller({
+    sellers,
+    assigneeOptions = [],
+}: {
+    sellers: SellerData[];
+    assigneeOptions?: AssigneeOption[];
+}) {
     return (
         <ResourceLayout
             pageTitle="Seller Pipeline"
@@ -15,7 +22,7 @@ export default function Seller({ sellers }: { sellers: SellerData[] }) {
             }}
             contentClassName="flex flex-col space-y-4 sm:space-y-6 pt-1 sm:pt-2"
         >
-            <SellerTable data={sellers} />
+            <SellerTable data={sellers} assigneeOptions={assigneeOptions} />
         </ResourceLayout>
     );
 }

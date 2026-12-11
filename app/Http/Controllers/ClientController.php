@@ -7,18 +7,24 @@ use App\Http\Requests\Client\UpdateClientRequest;
 use App\Models\Client;
 use App\Models\Inquiry;
 use App\Service\ClientService;
+use App\Support\Access;
 use App\Support\Assignment;
 use Exception;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class ClientController extends Controller
 {
-    public function index(ClientService $service)
+    public function index(Request $request, ClientService $service)
     {
-        $customers = $service->getAllCustomers();
+        $user = $request->user();
+        $customers = $service->getAllCustomers($user);
 
-        return Inertia::render('Customer/Customer', ['customers' => $customers]);
+        return Inertia::render('Customer/Customer', [
+            'customers'       => $customers,
+            'assigneeOptions' => Access::hasAllDataScope($user) ? Assignment::activeUsers() : [],
+        ]);
     }
 
     public function create(ClientService $service)
@@ -30,9 +36,9 @@ class ClientController extends Controller
         ]);
     }
 
-    public function show($id, ClientService $service)
+    public function show(Request $request, $id, ClientService $service)
     {
-        $customer = $service->getCustomerDetail($id);
+        $customer = $service->getCustomerDetail($id, $request->user());
         $properties = $service->getAvailableProperties();
 
         return Inertia::render('Customer/DetailCustomer', [
@@ -41,9 +47,9 @@ class ClientController extends Controller
         ]);
     }
 
-    public function edit($id, ClientService $service)
+    public function edit(Request $request, $id, ClientService $service)
     {
-        $customer = $service->getCustomerDetail($id);
+        $customer = $service->getCustomerDetail($id, $request->user());
         $properties = $service->getAvailableProperties();
 
         return Inertia::render('Customer/EditCustomer', [
@@ -58,6 +64,8 @@ class ClientController extends Controller
         try {
             $service->updateCustomer($id, $request->validated());
             return redirect()->route('customer.detail', $id)->with('success', 'Customer berhasil diperbarui!');
+        } catch (HttpExceptionInterface $e) {
+            throw $e;
         } catch (Exception $e) {
             return redirect()->back()->withErrors(['error' => $e->getMessage()]);
         }
@@ -68,6 +76,8 @@ class ClientController extends Controller
         try {
             $service->storeManualLead($request->validated());
             return redirect()->route('customer')->with('success', 'Customer berhasil ditambahkan!');
+        } catch (HttpExceptionInterface $e) {
+            throw $e;
         } catch (Exception $e) {
             return redirect()->back()->withErrors(['error' => $e->getMessage()]);
         }
@@ -82,6 +92,8 @@ class ClientController extends Controller
         try {
             $service->updateCustomerNotes($id, $request->notes);
             return redirect()->back()->with('success', 'Catatan berhasil diperbarui.');
+        } catch (HttpExceptionInterface $e) {
+            throw $e;
         } catch (Exception $e) {
             return redirect()->back()->withErrors(['error' => 'Gagal memperbarui catatan: ' . $e->getMessage()]);
         }
