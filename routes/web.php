@@ -89,6 +89,8 @@ Route::middleware(['auth', EnsureUserIsActive::class, EnsurePermission::class])-
         Route::put('/users/{id}', [UserController::class, 'update'])->name('settings.users.update');
         Route::patch('/users/{id}/status', [UserController::class, 'toggleStatus'])->name('settings.users.toggle-status');
         Route::post('/users/{id}/resend-activation', [UserController::class, 'resendActivation'])->name('settings.users.resend-activation');
+        Route::get('/users/{id}/assignments', [UserController::class, 'assignmentSummary'])->name('settings.users.assignments');
+        Route::post('/users/{id}/reassign', [UserController::class, 'reassignData'])->name('settings.users.reassign');
     });
 
     Route::get('/new-lead', [NewLeadController::class, 'index'])->name('new-lead');

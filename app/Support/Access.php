@@ -96,6 +96,8 @@ final class Access
         'settings.users.update'             => self::SUPER_ADMIN,
         'settings.users.toggle-status'      => self::SUPER_ADMIN,
         'settings.users.resend-activation'  => self::SUPER_ADMIN,
+        'settings.users.assignments'        => self::SUPER_ADMIN,
+        'settings.users.reassign'           => self::SUPER_ADMIN,
         'new-lead'                          => self::SUPER_ADMIN,
     ];
 

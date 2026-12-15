@@ -20,6 +20,7 @@ import {
     Mail,
     Calendar,
     ArrowRight,
+        ArrowRightLeft,
     CheckCircle2,
     Clock,
     Building2,
@@ -54,7 +55,7 @@ interface TimelineEvent {
     time: string;
     event: string;
     detail?: string;
-    type: "status_change" | "contact" | "property" | "created" | "note";
+    type: "status_change" | "contact" | "property" | "created" | "note" | "reassignment";
 }
 
 interface Customer {
@@ -116,6 +117,7 @@ const TIMELINE_ICON: Record<TimelineEvent["type"], React.ReactNode> = {
     property: <Building2 size={12} className="text-sky-500" />,
     created: <CheckCircle2 size={12} className="text-blue-500" />,
     note: <FileText size={12} className="text-amber-500" />,
+    reassignment: <ArrowRightLeft size={12} className="text-primary" />,
 };
 
 const TIMELINE_DOT: Record<TimelineEvent["type"], string> = {
@@ -124,6 +126,7 @@ const TIMELINE_DOT: Record<TimelineEvent["type"], string> = {
     property: "border-sky-300 bg-sky-50",
     created: "border-blue-300 bg-blue-50",
     note: "border-amber-300 bg-amber-50",
+    reassignment: "border-primary/40 bg-primary-light",
 };
 
 // ─── Memoized Section Cards ──────────────────────────────────────────────────
@@ -359,10 +362,10 @@ const CustomerTimelineCard = memo(function CustomerTimelineCard({
                                 <span
                                     className={cn(
                                         "absolute -left-[33px] flex w-6 h-6 items-center justify-center rounded-full border-2 bg-white",
-                                        TIMELINE_DOT[event.type]
+                                        TIMELINE_DOT[event.type] ?? "border-border-base bg-canvas"
                                     )}
                                 >
-                                    {TIMELINE_ICON[event.type]}
+                                    {TIMELINE_ICON[event.type] ?? <Activity size={12} className="text-text-muted" />}
                                 </span>
                                 <div className="bg-canvas rounded-xl p-4 border border-border-base">
                                     <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">

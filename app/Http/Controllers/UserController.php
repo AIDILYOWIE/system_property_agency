@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\User\ReassignUserDataRequest;
 use App\Http\Requests\User\StoreUserRequest;
 use App\Http\Requests\User\UpdateUserRequest;
 use App\Service\UserService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 
 class UserController extends Controller
@@ -53,6 +55,28 @@ class UserController extends Controller
     public function toggleStatus(string $id): RedirectResponse
     {
         $result = $this->userService->toggleStatus($id);
+
+        return redirect()->back()->with($result['type'], $result['message']);
+    }
+
+    /**
+     * Return active assigned record counts for an employee prior to bulk transfer (US 5.4).
+     */
+    public function assignmentSummary(string $id): JsonResponse
+    {
+        return response()->json($this->userService->getAssignmentSummary($id));
+    }
+
+    /**
+     * Atomically transfer assigned records from one user to an active colleague (US 5.4).
+     */
+    public function reassignData(ReassignUserDataRequest $request, string $id): RedirectResponse
+    {
+        $result = $this->userService->reassignUserData(
+            $id,
+            $request->validated(),
+            $request->user(),
+        );
 
         return redirect()->back()->with($result['type'], $result['message']);
     }

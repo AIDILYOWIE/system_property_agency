@@ -8,6 +8,12 @@ use App\Models\User;
 
 class FacilityService
 {
+    public function __construct(
+        protected ?UserService $userService = null
+    ) {
+        $this->userService ??= app(UserService::class);
+    }
+
     /**
      * Aggregate facilities, roles, and users payload for the Settings page.
      *
@@ -35,6 +41,8 @@ class FacilityService
                 'users_count' => $role->users_count,
             ]);
 
+        $assignmentCounts = $this->userService->getAssignmentCountsByUser();
+
         $users = User::with('role:id,name,is_system')
             ->orderBy('name')
             ->get()
@@ -55,6 +63,13 @@ class FacilityService
                     'is_system' => $user->role->is_system,
                 ] : null,
                 'permission_overrides'  => $user->permission_overrides,
+                'assigned_counts'       => $assignmentCounts[$user->id] ?? [
+                    'properties' => 0,
+                    'sellers'    => 0,
+                    'customers'  => 0,
+                    'inquiries'  => 0,
+                    'total'      => 0,
+                ],
                 'last_login_at'         => $user->last_login_at?->toIso8601String(),
                 'last_login_ip'         => $user->last_login_ip,
                 'created_at'            => $user->created_at->toDateString(),

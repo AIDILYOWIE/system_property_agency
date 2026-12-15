@@ -1,5 +1,5 @@
 import React, { createContext, memo, useContext } from "react";
-import { CheckCircle2, Clock, Edit2, MailPlus, MoreHorizontal, UserCheck, UserX } from "lucide-react";
+import { ArrowRightLeft, CheckCircle2, Clock, Edit2, MailPlus, MoreHorizontal, UserCheck, UserX } from "lucide-react";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -9,6 +9,14 @@ import {
 } from "@/Components/ui/dropdown-menu";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
+
+export interface UserAssignedCounts {
+    properties: number;
+    sellers: number;
+    customers: number;
+    inquiries: number;
+    total: number;
+}
 
 export interface AppUser {
     id: string;
@@ -23,6 +31,7 @@ export interface AppUser {
     role_id: number | null;
     role: { id: number; name: string; is_system: boolean } | null;
     permission_overrides: Record<string, boolean> | null;
+    assigned_counts?: UserAssignedCounts;
     last_login_at: string | null;
     last_login_ip?: string | null;
     created_at: string;
@@ -38,6 +47,7 @@ export interface RoleOption {
 
 interface UsersContextValue {
     handleOpenModal: (user: AppUser) => void;
+    handleOpenReassign: (user: AppUser, intent?: "transfer" | "suspend") => void;
     handleToggleStatus: (user: AppUser) => void;
     handleResendActivation: (user: AppUser) => void;
 }
@@ -99,11 +109,10 @@ export const UserRoleBadge = memo(function UserRoleBadge({
 
     return (
         <span
-            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider whitespace-nowrap ${
-                role.is_system
-                    ? "bg-primary text-white"
-                    : "bg-canvas text-text-primary border border-border-base"
-            }`}
+            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider whitespace-nowrap ${role.is_system
+                ? "bg-primary text-white"
+                : "bg-canvas text-text-primary border border-border-base"
+                }`}
         >
             {role.name}
         </span>
@@ -148,10 +157,11 @@ export const UserActionsMenu = memo(function UserActionsMenu({
 }) {
     const ctx = useContext(UsersContext);
     if (!ctx) return null;
-    const { handleOpenModal, handleToggleStatus, handleResendActivation } = ctx;
+    const { handleOpenModal, handleOpenReassign, handleToggleStatus, handleResendActivation } = ctx;
 
     const isSuperAdmin = user.role?.is_system === true;
     const canResendActivation = !user.email_verified_at && !isSuperAdmin;
+    const hasAssignedAssets = (user.assigned_counts?.total ?? 0) > 0;
 
     return (
         <div
@@ -166,7 +176,7 @@ export const UserActionsMenu = memo(function UserActionsMenu({
                 >
                     <MoreHorizontal size={14} />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52 font-sans">
+                <DropdownMenuContent align="end" className="w-56 font-sans">
                     <DropdownMenuItem
                         className="cursor-pointer"
                         onClick={(e: any) => {
@@ -177,6 +187,18 @@ export const UserActionsMenu = memo(function UserActionsMenu({
                         <Edit2 className="mr-2 h-4 w-4" />
                         <span>Edit User</span>
                     </DropdownMenuItem>
+                    {hasAssignedAssets && (
+                        <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={(e: any) => {
+                                e.stopPropagation();
+                                handleOpenReassign(user, "transfer");
+                            }}
+                        >
+                            <ArrowRightLeft className="mr-2 h-4 w-4" />
+                            <span>Transfer / Re-assign Data</span>
+                        </DropdownMenuItem>
+                    )}
                     {canResendActivation && (
                         <DropdownMenuItem
                             className="cursor-pointer text-primary focus:text-primary focus:bg-primary-light"
@@ -191,13 +213,12 @@ export const UserActionsMenu = memo(function UserActionsMenu({
                     )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
-                        className={`cursor-pointer ${
-                            isSuperAdmin
-                                ? "opacity-40 pointer-events-none"
-                                : user.status === "active"
-                                  ? "text-red-600 focus:text-red-700 focus:bg-red-50"
-                                  : "text-green-600 focus:text-green-700 focus:bg-green-50"
-                        }`}
+                        className={`cursor-pointer ${isSuperAdmin
+                            ? "opacity-40 pointer-events-none"
+                            : user.status === "active"
+                                ? "text-red-600 focus:text-red-700 focus:bg-red-50"
+                                : "text-green-600 focus:text-green-700 focus:bg-green-50"
+                            }`}
                         onClick={(e: any) => {
                             e.stopPropagation();
                             if (!isSuperAdmin) handleToggleStatus(user);
@@ -279,6 +300,36 @@ const StatusCell = ({ row }: { row: any }) => {
     );
 };
 
+const AssignedAssetsCell = ({ row }: { row: any }) => {
+    const user: AppUser = row.original;
+    const ctx = useContext(UsersContext);
+    const total = user.assigned_counts?.total ?? 0;
+
+    if (total === 0) {
+        return (
+            <div className="px-6 py-4">
+                <span className="font-mono tabular-nums text-xs text-text-muted">0</span>
+            </div>
+        );
+    }
+
+    return (
+        <div className="px-6 py-4">
+            <button
+                type="button"
+                onClick={(e) => {
+                    e.stopPropagation();
+                    ctx?.handleOpenReassign(user, "transfer");
+                }}
+                title="Klik untuk transfer data aktif"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium font-mono tabular-nums bg-canvas border border-border-base text-text-primary hover:border-primary hover:bg-primary-light/50 hover:text-primary transition-colors whitespace-nowrap"
+            >
+                <span>{total}</span>
+            </button>
+        </div>
+    );
+};
+
 const LastLoginCell = ({ row }: { row: any }) => {
     const user: AppUser = row.original;
     return (
@@ -329,6 +380,11 @@ export const getColumns = (): any[] => [
         accessorKey: "status",
         header: "Status",
         cell: ({ row }: any) => <StatusCell row={row} />,
+    },
+    {
+        id: "assigned_counts",
+        header: "Aset Aktif",
+        cell: ({ row }: any) => <AssignedAssetsCell row={row} />,
     },
     {
         accessorKey: "last_login_at",

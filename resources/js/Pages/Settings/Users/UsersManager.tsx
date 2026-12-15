@@ -1,6 +1,6 @@
 import { useState, useMemo, memo, useCallback } from "react";
 import { router } from "@inertiajs/react";
-import { Mail, Phone, Plus } from "lucide-react";
+import { Mail, Plus } from "lucide-react";
 import { toast } from "@/Components/ui/toast";
 import { DataTable } from "@/Components/ui/data-table";
 import {
@@ -13,6 +13,7 @@ import {
     UserStatusBadge,
     UserVerificationBadge,
 } from "./column";
+import BulkReassignModal, { type ReassignIntent } from "./BulkReassignModal";
 import UserFormModal from "./UserFormModal";
 import type { Role } from "../Roles/RoleFormModal";
 
@@ -49,6 +50,11 @@ const UserMobileCard = memo(function UserMobileCard({ user }: { user: AppUser })
                             <UserRoleBadge role={user.role} />
                             <UserStatusBadge user={user} />
                             <UserVerificationBadge isVerified={isVerified} />
+                            {(user.assigned_counts?.total ?? 0) > 0 && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold font-mono tabular-nums bg-canvas text-text-primary border border-border-base whitespace-nowrap">
+                                    {user.assigned_counts!.total} Aset
+                                </span>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -93,6 +99,9 @@ const UsersManager = memo(({ users, roles }: Props) => {
     // Drawer state — null = create mode, AppUser object = edit mode
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [activeUser, setActiveUser] = useState<AppUser | null>(null);
+    const [reassignOpen, setReassignOpen] = useState(false);
+    const [reassignUser, setReassignUser] = useState<AppUser | null>(null);
+    const [reassignIntent, setReassignIntent] = useState<ReassignIntent>("transfer");
 
     // Open drawer for create (user = null)
     const handleAdd = useCallback(() => {
@@ -110,9 +119,29 @@ const UsersManager = memo(({ users, roles }: Props) => {
         setDrawerOpen(false);
     }, []);
 
+    const handleOpenReassign = useCallback(
+        (user: AppUser, intent: ReassignIntent = "transfer") => {
+            if ((user.assigned_counts?.total ?? 0) <= 0) {
+                return;
+            }
+            setReassignUser(user);
+            setReassignIntent(intent);
+            setReassignOpen(true);
+        },
+        [],
+    );
+
+    const handleCloseReassign = useCallback(() => {
+        setReassignOpen(false);
+    }, []);
+
     const handleToggleStatus = useCallback((user: AppUser) => {
         if (user.role?.is_system) {
             toast.add({ title: "Error", description: "Akun Super Admin tidak dapat dinonaktifkan.", type: "error" });
+            return;
+        }
+        if (user.status === "active" && (user.assigned_counts?.total ?? 0) > 0) {
+            handleOpenReassign(user, "suspend");
             return;
         }
         const action = user.status === "active" ? "nonaktifkan" : "aktifkan";
@@ -124,7 +153,7 @@ const UsersManager = memo(({ users, roles }: Props) => {
                 toast.add({ title: "Error", description: msg, type: "error" });
             },
         });
-    }, []);
+    }, [handleOpenReassign]);
 
     const handleResendActivation = useCallback((user: AppUser) => {
         router.post(route("settings.users.resend-activation", user.id), {}, {
@@ -141,10 +170,11 @@ const UsersManager = memo(({ users, roles }: Props) => {
     const contextValue = useMemo(
         () => ({
             handleOpenModal,
+            handleOpenReassign,
             handleToggleStatus,
             handleResendActivation,
         }),
-        [handleOpenModal, handleToggleStatus, handleResendActivation]
+        [handleOpenModal, handleOpenReassign, handleToggleStatus, handleResendActivation]
     );
 
     const renderMobileCard = useCallback(
@@ -184,6 +214,14 @@ const UsersManager = memo(({ users, roles }: Props) => {
                 user={activeUser}
                 roles={roles}
                 onClose={handleClose}
+            />
+
+            <BulkReassignModal
+                open={reassignOpen}
+                user={reassignUser}
+                users={users}
+                initialIntent={reassignIntent}
+                onClose={handleCloseReassign}
             />
         </UsersContext.Provider>
     );
