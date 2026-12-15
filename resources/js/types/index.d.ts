@@ -1,3 +1,12 @@
+export interface AssigneeInfo {
+    id: string;
+    name: string;
+}
+
+export interface AssigneeOption extends AssigneeInfo {
+    role_name?: string | null;
+}
+
 export interface UserRoleInfo {
     id: number;
     name: string;

@@ -3,6 +3,10 @@
 namespace App\Service;
 
 use App\Models\Property;
+use App\Models\User;
+use App\Support\Access;
+use App\Support\Assignment;
+use Illuminate\Support\Facades\Auth;
 
 class PropertyPipelineService
 {
@@ -12,15 +16,18 @@ class PropertyPipelineService
      *
      * @return \Illuminate\Support\Collection
      */
-    public function getKanbanData()
+    public function getKanbanData(?User $user = null, ?string $assignee = null)
     {
-        return Property::query()
+        $actor = $user ?? Auth::user();
+        $query = Property::query()
             ->whereNotNull('seller_id')
             ->whereNotNull('seller_pipeline_status')
-            ->with('seller:id,name,phone')
+            ->with(['seller:id,name,phone', 'assignedUser:id,name'])
             ->select([
                 'id',
                 'seller_id',
+                'assigned_to_user_id',
+                'assigned_to_role_id',
                 'title',
                 'category',
                 'listing_type',
@@ -31,24 +38,32 @@ class PropertyPipelineService
                 'seller_reason',
                 'description',
                 'created_at',
-            ])
+            ]);
+
+        Access::scopeVisibleTo($query, $actor, 'properties');
+
+        Assignment::applyAssigneeFilter($query, $actor, $assignee, 'properties.assigned_to_user_id');
+
+        return $query
             ->orderBy('created_at', 'desc')
             ->get()
             ->map(fn(Property $p) => [
-                'id'              => $p->id,
-                'status'          => $p->seller_pipeline_status,
-                'propertyTitle'   => $p->title,
-                'category'        => $p->category,
-                'listingType'     => $p->listing_type,
-                'estimatedPrice'  => $p->price,
-                'currency'        => $p->currency ?? 'IDR',
-                'address'         => $p->full_address ?? '-',
-                'sellerName'      => $p->seller?->name ?? '-',
-                'sellerPhone'     => $p->seller?->phone ?? '',
-                'sellerId'        => $p->seller_id,
-                'notes'           => $p->description,
-                'sellerReason'    => $p->seller_reason,
-                'createdAt'       => $p->created_at?->toISOString(),
+                'id'                  => $p->id,
+                'status'              => $p->seller_pipeline_status,
+                'propertyTitle'       => $p->title,
+                'category'            => $p->category,
+                'listingType'         => $p->listing_type,
+                'estimatedPrice'      => $p->price,
+                'currency'            => $p->currency ?? 'IDR',
+                'address'             => $p->full_address ?? '-',
+                'sellerName'          => $p->seller?->name ?? '-',
+                'sellerPhone'         => $p->seller?->phone ?? '',
+                'sellerId'            => $p->seller_id,
+                'assigned_to_user_id' => $p->assigned_to_user_id,
+                'assignee'            => Assignment::formatUser($p->assignedUser),
+                'notes'               => $p->description,
+                'sellerReason'        => $p->seller_reason,
+                'createdAt'           => $p->created_at?->toISOString(),
             ]);
     }
 
@@ -62,9 +77,10 @@ class PropertyPipelineService
      * @param string|null $statusReason
      * @return Property
      */
-    public function updateStatus(string $id, string $status, ?string $statusReason): Property
+    public function updateStatus(string $id, string $status, ?string $statusReason, ?User $actor = null): Property
     {
         $property = Property::whereNotNull('seller_id')->findOrFail($id);
+        Access::authorizeRecord($actor ?? Auth::user(), $property);
 
         $updates = [
             'seller_pipeline_status' => $status,
@@ -92,9 +108,10 @@ class PropertyPipelineService
      * @param string $id
      * @return Property
      */
-    public function advanceToSurveyed(string $id): Property
+    public function advanceToSurveyed(string $id, ?User $actor = null): Property
     {
         $property = Property::whereNotNull('seller_id')->findOrFail($id);
+        Access::authorizeRecord($actor ?? Auth::user(), $property);
 
         if ($property->seller_pipeline_status === 'incoming') {
             $property->update(['seller_pipeline_status' => 'surveyed']);

@@ -61,10 +61,13 @@ Route::middleware(['auth', EnsureUserIsActive::class, EnsurePermission::class])-
         Route::get('/', [SellerController::class, 'index'])->name('seller.index');
         Route::get('/add', [SellerController::class, 'create'])->name('seller.create');
         Route::post('/', [SellerController::class, 'store'])->name('seller.store');
-        Route::get('/{seller}', [SellerController::class, 'show'])->name('seller.show');
-        Route::post('/{seller}/property', [SellerController::class, 'storeProperty'])->name('seller.property.store');
         // Picker modal: fetch unassigned draft properties & assign one to this seller
         Route::get('/properties/unassigned', [SellerController::class, 'unassignedProperties'])->name('seller.properties.unassigned');
+        Route::get('/{seller}', [SellerController::class, 'show'])->name('seller.show');
+        Route::get('/{seller}/edit', [SellerController::class, 'edit'])->name('seller.edit');
+        Route::put('/{seller}', [SellerController::class, 'update'])->name('seller.update');
+        Route::patch('/{seller}/notes', [SellerController::class, 'updateNotes'])->name('seller.update-notes');
+        Route::post('/{seller}/property', [SellerController::class, 'storeProperty'])->name('seller.property.store');
         Route::patch('/{seller}/property/{property}/assign', [SellerController::class, 'assignProperty'])->name('seller.property.assign');
     });
 
@@ -86,6 +89,8 @@ Route::middleware(['auth', EnsureUserIsActive::class, EnsurePermission::class])-
         Route::put('/users/{id}', [UserController::class, 'update'])->name('settings.users.update');
         Route::patch('/users/{id}/status', [UserController::class, 'toggleStatus'])->name('settings.users.toggle-status');
         Route::post('/users/{id}/resend-activation', [UserController::class, 'resendActivation'])->name('settings.users.resend-activation');
+        Route::get('/users/{id}/assignments', [UserController::class, 'assignmentSummary'])->name('settings.users.assignments');
+        Route::post('/users/{id}/reassign', [UserController::class, 'reassignData'])->name('settings.users.reassign');
     });
 
     Route::get('/new-lead', [NewLeadController::class, 'index'])->name('new-lead');

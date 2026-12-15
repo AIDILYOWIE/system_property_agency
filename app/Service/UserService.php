@@ -4,10 +4,17 @@ namespace App\Service;
 
 use App\Mail\AccountActivationMail;
 use App\Mail\VerifyNewEmailMail;
+use App\Models\Client;
+use App\Models\CustomerActivity;
+use App\Models\Inquiry;
+use App\Models\Property;
 use App\Models\Role;
+use App\Models\Seller;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -211,7 +218,344 @@ class UserService
         ];
     }
 
+    /**
+     * Return active assigned asset counts per category for a single employee (US 5.4).
+     *
+     * @return array{
+     *     user_id: string,
+     *     counts: array{properties: int, sellers: int, customers: int, inquiries: int, total: int}
+     * }
+     */
+    public function getAssignmentSummary(string $userId): array
+    {
+        $user = User::findOrFail($userId);
+
+        $properties = $this->activePropertiesQuery($user->id)->count();
+        $sellers    = $this->activeSellersQuery($user->id)->count();
+        $customers  = $this->activeCustomersQuery($user->id)->count();
+        $inquiries  = $this->activeInquiriesQuery($user->id)->count();
+
+        return [
+            'user_id' => $user->id,
+            'counts'  => [
+                'properties' => $properties,
+                'sellers'    => $sellers,
+                'customers'  => $customers,
+                'inquiries'  => $inquiries,
+                'total'      => $properties + $sellers + $customers + $inquiries,
+            ],
+        ];
+    }
+
+    /**
+     * Precompute active assigned asset counts keyed by user UUID using 4 grouped queries (no N+1).
+     *
+     * @return array<string, array{properties: int, sellers: int, customers: int, inquiries: int, total: int}>
+     */
+    public function getAssignmentCountsByUser(): array
+    {
+        $queries = [
+            'properties' => $this->activePropertiesQuery()->whereNotNull('assigned_to_user_id'),
+            'sellers'    => $this->activeSellersQuery()->whereNotNull('assigned_to_user_id'),
+            'customers'  => $this->activeCustomersQuery()->whereNotNull('assigned_to_user_id'),
+            'inquiries'  => $this->activeInquiriesQuery()->whereNotNull('assigned_to_user_id'),
+        ];
+
+        $byUser = [];
+
+        foreach ($queries as $category => $query) {
+            $rows = $query
+                ->selectRaw('assigned_to_user_id, COUNT(*) as aggregate')
+                ->groupBy('assigned_to_user_id')
+                ->pluck('aggregate', 'assigned_to_user_id');
+
+            foreach ($rows as $userId => $count) {
+                $uid = (string) $userId;
+                if (! isset($byUser[$uid])) {
+                    $byUser[$uid] = [
+                        'properties' => 0,
+                        'sellers'    => 0,
+                        'customers'  => 0,
+                        'inquiries'  => 0,
+                        'total'      => 0,
+                    ];
+                }
+                $intCount = (int) $count;
+                $byUser[$uid][$category] = $intCount;
+                $byUser[$uid]['total'] += $intCount;
+            }
+        }
+
+        return $byUser;
+    }
+
+    /**
+     * Atomically transfer active assigned records from source user to an active target user (US 5.4).
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{
+     *     type: 'success'|'error',
+     *     message: string,
+     *     moved?: array{properties: int, sellers: int, customers: int, inquiries: int},
+     *     total_moved?: int,
+     *     suspended?: bool
+     * }
+     * @throws ValidationException
+     */
+    public function reassignUserData(string $sourceUserId, array $data, ?User $actor = null): array
+    {
+        $sourceUser = User::with('role:id,is_system')->findOrFail($sourceUserId);
+        $targetUser = User::where('status', 'active')->findOrFail((string) $data['target_user_id']);
+
+        if ($sourceUser->id === $targetUser->id) {
+            throw ValidationException::withMessages([
+                'target_user_id' => 'User penerima tidak boleh sama dengan user asal.',
+            ]);
+        }
+
+        $suspendSource = (bool) ($data['suspend_source'] ?? false);
+        if ($suspendSource && $sourceUser->isSuperAdmin()) {
+            return [
+                'type'    => 'error',
+                'message' => 'Akun Super Admin tidak dapat dinonaktifkan.',
+            ];
+        }
+
+        $categories = array_values(array_unique($data['categories'] ?? []));
+        $actorName  = $actor?->name ?? 'Owner';
+
+        $moved = [
+            'properties' => 0,
+            'sellers'    => 0,
+            'customers'  => 0,
+            'inquiries'  => 0,
+        ];
+        $didSuspend = false;
+
+        DB::transaction(function () use (
+            $sourceUser,
+            $targetUser,
+            $categories,
+            $suspendSource,
+            $actor,
+            $actorName,
+            &$moved,
+            &$didSuspend
+        ): void {
+            $now          = now();
+            $activityRows = [];
+
+            if (in_array('properties', $categories, true)) {
+                $moved['properties'] = $this->activePropertiesQuery($sourceUser->id)
+                    ->update([
+                        'assigned_to_user_id' => $targetUser->id,
+                        'updated_at'          => $now,
+                    ]);
+            }
+
+            if (in_array('sellers', $categories, true)) {
+                $moved['sellers'] = $this->activeSellersQuery($sourceUser->id)
+                    ->update([
+                        'assigned_to_user_id' => $targetUser->id,
+                        'updated_at'          => $now,
+                    ]);
+            }
+
+            if (in_array('customers', $categories, true)) {
+                $customerQuery = $this->activeCustomersQuery($sourceUser->id);
+                $customerIds   = (clone $customerQuery)->pluck('id');
+
+                if ($customerIds->isNotEmpty()) {
+                    $moved['customers'] = $customerQuery->update([
+                        'assigned_to_user_id' => $targetUser->id,
+                        'updated_at'          => $now,
+                    ]);
+
+                    $oldJson = json_encode([
+                        'assigned_to_user_id' => $sourceUser->id,
+                        'assignee_name'       => $sourceUser->name,
+                    ], JSON_UNESCAPED_UNICODE);
+                    $newJson = json_encode([
+                        'title'               => 'Pengalihan Penanggung Jawab',
+                        'assigned_to_user_id' => $targetUser->id,
+                        'assignee_name'       => $targetUser->name,
+                    ], JSON_UNESCAPED_UNICODE);
+
+                    foreach ($customerIds as $customerId) {
+                        $activityRows[] = [
+                            'customer_id' => $customerId,
+                            'inquiry_id'  => null,
+                            'action_type' => 'reassignment',
+                            'description' => "Tanggung jawab dialihkan dari {$sourceUser->name} ke {$targetUser->name} oleh {$actorName} (Bulk Re-assignment).",
+                            'old_values'  => $oldJson,
+                            'new_values'  => $newJson,
+                            'created_at'  => $now,
+                            'updated_at'  => $now,
+                        ];
+                    }
+                }
+            }
+
+            if (in_array('inquiries', $categories, true)) {
+                $inquiryQuery = $this->activeInquiriesQuery($sourceUser->id);
+                $inquiries    = (clone $inquiryQuery)
+                    ->with('property:id,title')
+                    ->get(['id', 'customer_id', 'property_id']);
+
+                if ($inquiries->isNotEmpty()) {
+                    $moved['inquiries'] = $inquiryQuery->update([
+                        'assigned_to_user_id' => $targetUser->id,
+                        'updated_at'          => $now,
+                    ]);
+
+                    $oldJson = json_encode([
+                        'assigned_to_user_id' => $sourceUser->id,
+                        'assignee_name'       => $sourceUser->name,
+                    ], JSON_UNESCAPED_UNICODE);
+                    $newJson = json_encode([
+                        'title'               => 'Pengalihan Penanggung Jawab Prospek',
+                        'assigned_to_user_id' => $targetUser->id,
+                        'assignee_name'       => $targetUser->name,
+                    ], JSON_UNESCAPED_UNICODE);
+
+                    foreach ($inquiries as $inquiry) {
+                        if (! $inquiry->customer_id) {
+                            continue;
+                        }
+
+                        $propTitle = $inquiry->property?->title;
+                        $suffix    = $propTitle ? " ({$propTitle})" : '';
+
+                        $activityRows[] = [
+                            'customer_id' => $inquiry->customer_id,
+                            'inquiry_id'  => $inquiry->id,
+                            'action_type' => 'reassignment',
+                            'description' => "Tanggung jawab prospek{$suffix} dialihkan dari {$sourceUser->name} ke {$targetUser->name} oleh {$actorName} (Bulk Re-assignment).",
+                            'old_values'  => $oldJson,
+                            'new_values'  => $newJson,
+                            'created_at'  => $now,
+                            'updated_at'  => $now,
+                        ];
+                    }
+                }
+            }
+
+            if (! empty($activityRows)) {
+                foreach (array_chunk($activityRows, 500) as $chunk) {
+                    CustomerActivity::insert($chunk);
+                }
+            }
+
+            if ($suspendSource && $sourceUser->status !== 'suspended') {
+                $sourceUser->update(['status' => 'suspended']);
+                $this->revokeUserSessions($sourceUser->id);
+                $didSuspend = true;
+            }
+
+            Log::info('Bulk data re-assignment completed.', [
+                'actor_id'       => $actor?->id,
+                'source_user_id' => $sourceUser->id,
+                'target_user_id' => $targetUser->id,
+                'categories'     => $categories,
+                'moved'          => $moved,
+                'suspended'      => $didSuspend,
+            ]);
+        });
+
+        $totalMoved = array_sum($moved);
+        $breakdown  = collect([
+            $moved['properties'] > 0 ? "{$moved['properties']} Properti" : null,
+            $moved['sellers'] > 0 ? "{$moved['sellers']} Seller" : null,
+            $moved['customers'] > 0 ? "{$moved['customers']} Customer" : null,
+            $moved['inquiries'] > 0 ? "{$moved['inquiries']} Inquiry" : null,
+        ])->filter()->implode(', ');
+
+        if ($totalMoved === 0 && ! $didSuspend) {
+            return [
+                'type'        => 'error',
+                'message'     => 'User ini tidak memiliki aset aktif pada kategori terpilih untuk dipindahkan.',
+                'moved'       => $moved,
+                'total_moved' => 0,
+                'suspended'   => false,
+            ];
+        }
+
+        if ($totalMoved > 0) {
+            $message = "{$totalMoved} data berhasil dipindahkan ke {$targetUser->name} ({$breakdown}).";
+        } else {
+            $message = 'Tidak ada data aktif pada kategori terpilih untuk dipindahkan.';
+        }
+
+        if ($didSuspend) {
+            $message .= " Akun {$sourceUser->name} dinonaktifkan.";
+        }
+
+        return [
+            'type'        => 'success',
+            'message'     => $message,
+            'moved'       => $moved,
+            'total_moved' => $totalMoved,
+            'suspended'   => $didSuspend,
+        ];
+    }
+
     // ─── Private Helpers ──────────────────────────────────────────────────────
+
+    /** @return Builder<Property> */
+    private function activePropertiesQuery(?string $userId = null): Builder
+    {
+        $query = Property::query()
+            ->where(function (Builder $q): void {
+                $q->whereNull('status')->orWhere('status', '!=', 'sold');
+            })
+            ->where(function (Builder $q): void {
+                $q->whereNull('seller_pipeline_status')->orWhere('seller_pipeline_status', '!=', 'rejected');
+            });
+
+        if ($userId !== null) {
+            $query->where('assigned_to_user_id', $userId);
+        }
+
+        return $query;
+    }
+
+    /** @return Builder<Seller> */
+    private function activeSellersQuery(?string $userId = null): Builder
+    {
+        $query = Seller::query();
+
+        if ($userId !== null) {
+            $query->where('assigned_to_user_id', $userId);
+        }
+
+        return $query;
+    }
+
+    /** @return Builder<Client> */
+    private function activeCustomersQuery(?string $userId = null): Builder
+    {
+        $query = Client::query();
+
+        if ($userId !== null) {
+            $query->where('assigned_to_user_id', $userId);
+        }
+
+        return $query;
+    }
+
+    /** @return Builder<Inquiry> */
+    private function activeInquiriesQuery(?string $userId = null): Builder
+    {
+        $query = Inquiry::query()->where(function (Builder $q): void {
+            $q->whereNull('pipeline_status')->orWhereNotIn('pipeline_status', ['won', 'lost']);
+        });
+
+        if ($userId !== null) {
+            $query->where('assigned_to_user_id', $userId);
+        }
+
+        return $query;
+    }
 
     /**
      * @throws ValidationException

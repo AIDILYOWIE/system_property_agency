@@ -1,6 +1,7 @@
 "use client";
 
 import ResourceLayout, { type ResourceAction } from "@/Layouts/ResourceLayout";
+import type { AssigneeOption } from "@/types";
 import InventoryForm from "./Partials/InventoryForm";
 
 const EDIT_INVENTORY_ACTIONS: ResourceAction[] = [
@@ -21,7 +22,15 @@ const EDIT_INVENTORY_ACTIONS: ResourceAction[] = [
     },
 ];
 
-export default function EditInventory({ property, facilitiesMaster }: { property: any, facilitiesMaster: any[] }) {
+export default function EditInventory({
+    property,
+    facilitiesMaster,
+    assigneeOptions = [],
+}: {
+    property: any;
+    facilitiesMaster: any[];
+    assigneeOptions?: AssigneeOption[];
+}) {
 
     const mappedInitialData = {
         id: property.id,
@@ -53,6 +62,8 @@ export default function EditInventory({ property, facilitiesMaster }: { property
         min_lease_duration: property.rental?.min_lease_duration != null
             ? property.rental.min_lease_duration.toString()
             : "",
+        assigned_to_user_id: property.assigned_to_user_id ?? "",
+        assignee: property.assignee ?? null,
     };
 
     return (
@@ -61,7 +72,13 @@ export default function EditInventory({ property, facilitiesMaster }: { property
             pageDescription="Update the details of your property listing."
             actions={EDIT_INVENTORY_ACTIONS}
         >
-            <InventoryForm initialData={mappedInitialData} isEdit={true} propertyId={property.id} facilitiesMaster={facilitiesMaster} />
+            <InventoryForm
+                initialData={mappedInitialData}
+                isEdit={true}
+                propertyId={property.id}
+                facilitiesMaster={facilitiesMaster}
+                assigneeOptions={assigneeOptions}
+            />
         </ResourceLayout>
     );
 }

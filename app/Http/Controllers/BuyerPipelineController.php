@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\BuyerPipeline\BuyerPipelineRequest;
 use App\Service\BuyerPipelineService;
+use App\Support\Access;
+use App\Support\Assignment;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class BuyerPipelineController extends Controller
@@ -15,12 +18,14 @@ class BuyerPipelineController extends Controller
         $this->pipelineService = $pipelineService;
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        $leads = $this->pipelineService->getLeads();
+        $user = $request->user();
+        $leads = $this->pipelineService->getLeads($user);
 
         return Inertia::render('Pipelines/BuyerPipeline/BuyerPipeline', [
-            'leads' => $leads,
+            'leads'           => $leads,
+            'assigneeOptions' => Access::hasAllDataScope($user) ? Assignment::activeUsers() : [],
         ]);
     }
 
@@ -29,7 +34,8 @@ class BuyerPipelineController extends Controller
         $this->pipelineService->updateLeadStatus(
             $id,
             $request->input('status'),
-            $request->input('status_reason')
+            $request->input('status_reason'),
+            $request->user()
         );
 
         return redirect()->back();

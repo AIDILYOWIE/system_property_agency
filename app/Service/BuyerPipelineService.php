@@ -4,7 +4,11 @@ namespace App\Service;
 
 use App\Models\Inquiry;
 use App\Models\CustomerActivity;
+use App\Models\User;
 use App\Service\PropertyService;
+use App\Support\Access;
+use App\Support\Assignment;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Exception;
 use Illuminate\Validation\ValidationException;
@@ -16,9 +20,16 @@ class BuyerPipelineService
     /**
      * Get all active pipeline leads formatted for the Kanban board.
      */
-    public function getLeads(): array
+    public function getLeads(?User $user = null, ?string $assignee = null): array
     {
-        $inquiries = Inquiry::with(['customer', 'property'])->get();
+        $actor = $user ?? Auth::user();
+        $query = Inquiry::query()->with(['customer', 'property', 'assignedUser:id,name']);
+
+        Access::scopeVisibleTo($query, $actor, 'inquiries');
+
+        Assignment::applyAssigneeFilter($query, $actor, $assignee, 'inquiries.assigned_to_user_id');
+
+        $inquiries = $query->get();
 
         $leads = $inquiries->map(function ($inq) {
             $prop = $inq->property;
@@ -39,6 +50,8 @@ class BuyerPipelineService
                 'status'           => $inq->pipeline_status,
                 'customerType' => $prop->listing_type === 'sale' ? 'buyer' : 'renter',
                 'source' => ucwords(str_replace('-', ' ', $cust->source ?? 'Manual')),
+                'assigned_to_user_id' => $inq->assigned_to_user_id,
+                'assignee'            => Assignment::formatUser($inq->assignedUser),
                 'createdAt' => $inq->created_at->toIso8601String(),
                 'lastContacted' => $cust->last_active_at ? $cust->last_active_at->toIso8601String() : null,
             ];
@@ -50,10 +63,11 @@ class BuyerPipelineService
     /**
      * Update the pipeline status of a specific inquiry lead.
      */
-    public function updateLeadStatus(string $inquiryId, string $newStatus, ?string $statusReason = null): void
+    public function updateLeadStatus(string $inquiryId, string $newStatus, ?string $statusReason = null, ?User $actor = null): void
     {
-        DB::transaction(function () use ($inquiryId, $newStatus, $statusReason) {
+        DB::transaction(function () use ($inquiryId, $newStatus, $statusReason, $actor) {
             $inquiry = Inquiry::findOrFail($inquiryId);
+            Access::authorizeRecord($actor ?? Auth::user(), $inquiry);
             $oldStatus = $inquiry->pipeline_status;
 
             if (in_array($oldStatus, ['won', 'lost'])) {

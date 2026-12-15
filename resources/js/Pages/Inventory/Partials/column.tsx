@@ -18,6 +18,8 @@ import { toast } from "@/Components/ui/toast"
 import { Can, useAccess } from "@/lib/access"
 import { router } from "@inertiajs/react"
 import { formatCurrency } from "@/lib/format"
+import AssigneeBadge from "@/Components/AssigneeBadge"
+import type { AssigneeInfo } from "@/types"
 
 export type PropertyStatus = "available" | "sold" | "rented" | "draft"
 
@@ -33,6 +35,8 @@ export type PropertyData = {
     visibility?: "published" | "draft"
     leads: number
     days_on_market: number
+    assigned_to_user_id?: string | null
+    assignee?: AssigneeInfo | null
     thumbnail: string
     missing_publish_requirements: string[]
 }
@@ -310,6 +314,18 @@ export const columns = columnHelper.columns([
                 </div>
             )
         }
+    }),
+    columnHelper.display({
+        id: "assignee",
+        header: () => <div>PIC</div>,
+        cell: (info: any) => {
+            const prop = info.row.original as PropertyData
+            return (
+                <div className="px-6 py-4">
+                    <AssigneeBadge assignee={prop.assignee} variant="table" />
+                </div>
+            )
+        },
     }),
     columnHelper.display({
         id: "actions",

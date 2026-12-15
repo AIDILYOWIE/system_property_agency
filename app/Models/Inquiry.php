@@ -2,17 +2,22 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasAssignment;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Inquiry extends Model
 {
+    use HasAssignment;
+
     protected $fillable = [
         'customer_id',
         'property_id',
         'pipeline_status',
         'status_reason',
         'closed_at',
+        'assigned_to_user_id',
+        'assigned_to_role_id',
     ];
 
     protected $casts = [

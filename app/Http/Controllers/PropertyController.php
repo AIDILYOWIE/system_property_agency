@@ -5,13 +5,17 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Http\Requests\StorePropertyRequest;
 use App\Http\Requests\UpdatePropertyRequest;
+use App\Models\Seller;
 use App\Service\PropertyService;
+use App\Support\Access;
+use App\Support\Assignment;
 use Inertia\Inertia;
 use App\Http\Resources\PropertyDetailResource;
 use App\Http\Resources\PropertyResource;
 use App\Models\Facility;
 use Exception;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class PropertyController extends Controller
 {
@@ -24,11 +28,13 @@ class PropertyController extends Controller
 
     public function index(Request $request)
     {
-        $properties = $this->propertyService->getAllProperties($request->all());
+        $user = $request->user();
+        $properties = $this->propertyService->getAllProperties($request->all(), $user);
 
         return Inertia::render('Inventory/Inventory', [
-            'properties' => $properties->through(fn($item) => (new PropertyResource($item))->resolve()),
-            'filters' => $request->only(['search', 'category', 'listingType', 'status', 'visibility', 'sort', 'direction', 'stale'])
+            'properties'      => $properties->through(fn($item) => (new PropertyResource($item))->resolve()),
+            'filters'         => $request->only(['search', 'category', 'listingType', 'status', 'visibility', 'assignee', 'sort', 'direction', 'stale']),
+            'assigneeOptions' => Access::hasAllDataScope($user) ? Assignment::activeUsers() : [],
         ]);
     }
 
@@ -36,9 +42,9 @@ class PropertyController extends Controller
      * Display the specified property detail.
      * US 1.2 View & Detail Control Center
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $property = $this->propertyService->getPropertyDetails($id);
+        $property = $this->propertyService->getPropertyDetails($id, $request->user());
 
         return Inertia::render('Inventory/DetailInventory', [
             'property' => (new PropertyDetailResource($property))->resolve()
@@ -47,9 +53,17 @@ class PropertyController extends Controller
 
     public function create(Request $request)
     {
+        if ($request->filled('seller_id')) {
+            $seller = Seller::find($request->get('seller_id'));
+            if ($seller) {
+                Access::authorizeRecord($request->user(), $seller);
+            }
+        }
+
         return Inertia::render('Inventory/AddInventory', [
             'facilitiesMaster' => Facility::all(),
-            'seller_id' => $request->get('seller_id')
+            'seller_id'        => $request->get('seller_id'),
+            'assigneeOptions'  => Assignment::activeUsers(),
         ]);
     }
 
@@ -72,6 +86,8 @@ class PropertyController extends Controller
             }
 
             return redirect()->route('inventory')->with('success', 'Property "' . $property->title . '" created successfully.');
+        } catch (HttpExceptionInterface $e) {
+            throw $e;
         } catch (\Exception $e) {
             Log::error($e->getMessage());
             return redirect()->back()->with('error', 'Failed to create property: ' . $e->getMessage());
@@ -81,13 +97,14 @@ class PropertyController extends Controller
     /**
      * Show the form for editing the specified property.
      */
-    public function edit(string $id)
+    public function edit(Request $request, string $id)
     {
-        $property = $this->propertyService->getPropertyDetails($id);
+        $property = $this->propertyService->getPropertyDetails($id, $request->user());
 
         return Inertia::render('Inventory/EditInventory', [
-            'property' => (new PropertyDetailResource($property))->resolve(),
-            'facilitiesMaster' => Facility::all()
+            'property'         => (new PropertyDetailResource($property))->resolve(),
+            'facilitiesMaster' => Facility::all(),
+            'assigneeOptions'  => Assignment::activeUsers(),
         ]);
     }
 
@@ -107,6 +124,8 @@ class PropertyController extends Controller
             $property = $this->propertyService->updateProperty($id, $data, $mainThumbnail, $gallery, $deletedImages);
 
             return redirect()->route('inventory.detail', $property->id)->with('success', 'Property "' . $property->title . '" updated successfully.');
+        } catch (HttpExceptionInterface $e) {
+            throw $e;
         } catch (\Exception $e) {
             Log::error($e->getMessage());
             return redirect()->back()->with('error', 'Failed to update property: ' . $e->getMessage());
@@ -134,6 +153,8 @@ class PropertyController extends Controller
             }
 
             return redirect()->back()->with('success', $message);
+        } catch (HttpExceptionInterface $e) {
+            throw $e;
         } catch (Exception $e) {
             Log::error($e->getMessage());
             return redirect()->back()->with('Terjadi Kesalahan', 'Gagal mengubah status visibilitas properti.');
@@ -143,15 +164,17 @@ class PropertyController extends Controller
      * Re-list a rented property back to Available/Draft.
      * US 1.7 Re-list Rented Property
      */
-    public function relist(string $id)
+    public function relist(Request $request, string $id)
     {
         try {
-            $property = $this->propertyService->getPropertyDetails($id);
+            $property = $this->propertyService->getPropertyDetails($id, $request->user());
             $this->propertyService->reListProperty($property);
 
             return redirect()
                 ->back()
                 ->with('success', 'Properti berhasil di-relist dan kembali ke status Available (Draft).');
+        } catch (HttpExceptionInterface $e) {
+            throw $e;
         } catch (\Exception $e) {
             Log::error($e->getMessage());
             return redirect()->back()->with('error', 'Gagal me-relist properti: ' . $e->getMessage());

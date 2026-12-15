@@ -4,8 +4,17 @@ import ResourceLayout, { type ResourceAction } from "@/Layouts/ResourceLayout";
 import { useMemo } from "react";
 import CustomerForm, { type FormState } from "./_Partials/CustomerForm";
 import { type PropertyItem } from "@/Components/SelectSearch";
+import type { AssigneeOption } from "@/types";
 
-export default function EditCustomer({ customer, properties }: { customer: any, properties: PropertyItem[] }) {
+export default function EditCustomer({
+    customer,
+    properties,
+    assigneeOptions = [],
+}: {
+    customer: any;
+    properties: PropertyItem[];
+    assigneeOptions?: AssigneeOption[];
+}) {
 
     const initialData = useMemo<Partial<FormState>>(() => {
         return {
@@ -15,6 +24,7 @@ export default function EditCustomer({ customer, properties }: { customer: any, 
             source: (customer.source || "").toLowerCase().replace(/\s+/g, '-'), // Basic normalization for select
             note: customer.notes || "",
             property_ids: customer.properties?.map((p: any) => p.id) || [],
+            assigned_to_user_id: customer.assigned_to_user_id ?? "",
         };
     }, [customer]);
 
@@ -47,6 +57,8 @@ export default function EditCustomer({ customer, properties }: { customer: any, 
                 customerId={customer.id}
                 properties={properties}
                 customerProperties={customer.properties}
+                assigneeOptions={assigneeOptions}
+                currentAssignee={customer.assignee ?? null}
             />
         </ResourceLayout>
     );

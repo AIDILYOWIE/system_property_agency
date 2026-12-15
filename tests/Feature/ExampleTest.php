@@ -1,7 +1,7 @@
 <?php
 
-it('returns a successful response', function () {
+it('redirects unauthenticated visitors from dashboard to login', function () {
     $response = $this->get('/');
 
-    $response->assertStatus(200);
+    $response->assertRedirect('/login');
 });

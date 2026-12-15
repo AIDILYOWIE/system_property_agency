@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Support\Assignment;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Storage;
@@ -65,6 +66,8 @@ class PropertyDetailResource extends JsonResource
             'listing_type_raw' => $this->listing_type,
             'status' => $this->status,
             'visibility' => $this->visibility,
+            'assigned_to_user_id' => $this->assigned_to_user_id,
+            'assignee' => Assignment::formatUser($this->assignedUser),
             'normal' => [
                 'leads' => $leadsCount,
                 'days_on_market' => $this->days_on_market,
@@ -112,6 +115,8 @@ class PropertyDetailResource extends JsonResource
                     'interested_property' => $this->title,
                     'source' => $inquiry->customer->source ?? 'organic',
                     'notes' => $inquiry->customer->notes ?? null,
+                    'assigned_to_user_id' => $inquiry->assigned_to_user_id,
+                    'assignee' => Assignment::formatUser($inquiry->assignedUser),
                     'created_at' => intval(substr($inquiry->created_at, 0, 4)) > 1970
                         ? $inquiry->created_at->toIso8601String()
                         : now()->toIso8601String(),

@@ -4,6 +4,11 @@ namespace App\Service;
 
 use App\Models\Property;
 use App\Models\PropertyRental;
+use App\Models\Seller;
+use App\Models\User;
+use App\Support\Access;
+use App\Support\Assignment;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -29,11 +34,14 @@ class PropertyService
      * @param array $params
      * @return \Illuminate\Pagination\LengthAwarePaginator
      */
-    public function getAllProperties(array $params)
+    public function getAllProperties(array $params, ?User $user = null)
     {
-        $query = Property::query()->with(['mainImage', 'rentalDetail']);
+        $actor = $user ?? Auth::user();
+        $query = Property::query()->with(['mainImage', 'rentalDetail', 'assignedUser:id,name']);
 
-        $this->applySearchAndFilters($query, $params);
+        Access::scopeVisibleTo($query, $actor, 'properties');
+
+        $this->applySearchAndFilters($query, $params, $actor);
         $this->applySorting($query, $params);
 
         return $query->withCount('inquiries')->paginate(10);
@@ -46,7 +54,7 @@ class PropertyService
      * @param array $params
      * @return void
      */
-    private function applySearchAndFilters($query, array $params): void
+    private function applySearchAndFilters($query, array $params, ?User $actor = null): void
     {
         if (!empty($params['search'])) {
             $searchTerm = '%' . $params['search'] . '%';
@@ -72,6 +80,13 @@ class PropertyService
         if (!empty($params['visibility']) && $params['visibility'] !== 'All Visibilities') {
             $query->where('visibility', strtolower($params['visibility']));
         }
+
+        Assignment::applyAssigneeFilter(
+            $query,
+            $actor,
+            $params['assignee'] ?? null,
+            'properties.assigned_to_user_id'
+        );
 
         // Stale listing filter (PRD US 1.4 Rule 2 / Inventory Health deeplink)
         // Triggered via ?stale=true from the dashboard KPI card.
@@ -116,9 +131,30 @@ class PropertyService
      * @param string|int $id
      * @return Property
      */
-    public function getPropertyDetails($id): Property
+    public function getPropertyDetails($id, ?User $user = null): Property
     {
-        return Property::with(['images', 'inquiries.customer', 'facilities', 'rentalDetail'])->withCount('inquiries')->findOrFail($id);
+        $actor = $user ?? Auth::user();
+        $isAllData = Access::hasAllDataScope($actor);
+
+        $property = Property::with([
+            'images',
+            'inquiries' => function ($query) use ($actor, $isAllData): void {
+                if (! $isAllData) {
+                    Access::scopeVisibleTo($query, $actor, 'inquiries');
+                }
+            },
+            'inquiries.customer',
+            'inquiries.assignedUser:id,name',
+            'facilities',
+            'rentalDetail',
+            'assignedUser:id,name',
+        ])
+            ->withCount('inquiries')
+            ->findOrFail($id);
+
+        Access::authorizeRecord($actor, $property);
+
+        return $property;
     }
 
     /**
@@ -151,12 +187,32 @@ class PropertyService
                 $data['published_at'] = now();
             }
 
-            // Assign seller specific pipeline status if seller_id is present
-            if (isset($data['seller_id'])) {
+            // Assign seller specific pipeline status & inherit PIC if seller_id is present (US 5.3 Rule 2)
+            $inheritedUserId = null;
+            if (!empty($data['seller_id'])) {
                 $data['seller_pipeline_status'] = isset($data['action_type']) && $data['action_type'] === 'publish'
                     ? 'listed'
                     : 'incoming';
+
+                $seller = Seller::select(['id', 'assigned_to_user_id', 'assigned_to_role_id'])
+                    ->find($data['seller_id']);
+
+                if ($seller) {
+                    Access::authorizeRecord(Auth::user(), $seller);
+                }
+
+                $inheritedUserId = $seller?->assigned_to_user_id;
+
+                if (empty($data['assigned_to_role_id']) && $seller?->assigned_to_role_id) {
+                    $data['assigned_to_role_id'] = $seller->assigned_to_role_id;
+                }
             }
+
+            $data['assigned_to_user_id'] = Assignment::resolveInitialUserId(
+                Auth::user(),
+                $data['assigned_to_user_id'] ?? null,
+                $inheritedUserId
+            );
 
             // Create property
             $property = Property::create($data);
@@ -220,6 +276,8 @@ class PropertyService
             DB::beginTransaction();
 
             $property = Property::findOrFail($id);
+
+            Access::authorizeRecord(Auth::user(), $property);
 
             if (isset($data['category']) && $data['category'] === 'strategic_land') {
                 $data['bedrooms'] = null;
@@ -336,6 +394,8 @@ class PropertyService
     public function toggleVisibility($id, string $visibility): array
     {
         $property = Property::findOrFail($id);
+
+        Access::authorizeRecord(Auth::user(), $property);
 
         if (!$property) {
             Log::error('Property not found');

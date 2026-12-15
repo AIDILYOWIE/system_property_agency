@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\Assignment;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StorePropertyRequest extends FormRequest
@@ -47,6 +48,8 @@ class StorePropertyRequest extends FormRequest
             'facilities' => 'nullable|array',
             'facilities.*' => 'exists:facilities,id',
             'seller_id' => 'nullable|exists:sellers,id',
+            'assigned_to_user_id' => Assignment::activeUserRule(),
+            'assigned_to_role_id' => Assignment::roleRule(),
 
             // ── Rental-specific fields (only required when listing_type = rent) ──
             // rent_period determines the unit for min_lease_duration

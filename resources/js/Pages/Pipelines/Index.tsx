@@ -1,10 +1,12 @@
 import ResourceLayout, { type ResourceAction } from "@/Layouts/ResourceLayout";
-import { router } from "@inertiajs/react";
-import { UserPlus, Building2, Search } from "lucide-react";
+import { router, usePage } from "@inertiajs/react";
+import { UserPlus, Building2, Search, Plus } from "lucide-react";
 import { useState, useCallback, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/Components/ui/input";
 import { Can, useAccess } from "@/lib/access";
+import AssigneeFilterSelect, { canFilterByAssignee } from "@/Components/AssigneeFilterSelect";
+import type { AssigneeOption, PageProps } from "@/types";
 
 // Buyer Components
 import { usePipeline as useBuyerPipeline } from "./_Partials/pipeline/usePipeline";
@@ -72,8 +74,20 @@ function PipelineTabControl({ activeTab }: { activeTab: "buyer" | "property" }) 
 }
 
 // ─── Buyer Board Component ──────────────────────────────────────────────────
-function BuyerBoard({ leads }: { leads: any[] }) {
+function BuyerBoard({
+    leads,
+    assigneeOptions = [],
+}: {
+    leads: any[];
+    assigneeOptions?: AssigneeOption[];
+}) {
     const { getPipelineStages, guardPipelineMove } = useAccess();
+    const { auth } = usePage<PageProps>().props;
+    const showAssigneeFilter = canFilterByAssignee(auth?.user);
+    const extraAssignees = useMemo(
+        () => (leads || []).map((l) => l.assignee),
+        [leads]
+    );
 
     const {
         leads: data,
@@ -84,6 +98,8 @@ function BuyerBoard({ leads }: { leads: any[] }) {
         setActiveStage,
         searchQuery,
         setSearchQuery,
+        assigneeFilter,
+        setAssigneeFilter,
         handleStatusChange: rawHandleStatusChange,
         statusModalTarget,
         setStatusModalTarget,
@@ -121,17 +137,30 @@ function BuyerBoard({ leads }: { leads: any[] }) {
                         />
                     </div>
 
-                    {/* Left side: Search & Tab Control */}
+                    {/* Left side: Search & PIC Filter | Right side: Tab Control */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
-                        <div className="relative w-full sm:w-[350px] flex-shrink-0">
-                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
-                            <Input
-                                type="text"
-                                placeholder="Search customers, properties, price..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full !bg-white border border-border-base rounded-lg py-2.5 pl-10 pr-4 text-sm focus:border-border-base transition-colors text-text-primary h-auto"
-                            />
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full sm:w-auto">
+                            <div className="relative w-full sm:w-[320px] flex-shrink-0">
+                                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
+                                <Input
+                                    type="text"
+                                    placeholder="Search customers, properties, price..."
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className="w-full !bg-white border border-border-base rounded-lg py-2.5 pl-10 pr-4 text-sm focus:border-border-base transition-colors text-text-primary h-auto"
+                                />
+                            </div>
+                            {showAssigneeFilter && (
+                                <div className="w-full sm:w-48 flex-shrink-0">
+                                    <AssigneeFilterSelect
+                                        value={assigneeFilter}
+                                        onChange={setAssigneeFilter}
+                                        options={assigneeOptions}
+                                        extraAssignees={extraAssignees}
+                                        triggerClassName="h-[42px] !bg-white border-border-base rounded-lg text-sm"
+                                    />
+                                </div>
+                            )}
                         </div>
                         <PipelineTabControl activeTab="buyer" />
                     </div>
@@ -197,8 +226,20 @@ function BuyerBoard({ leads }: { leads: any[] }) {
 }
 
 // ─── Property Board Component ───────────────────────────────────────────────
-function PropertyBoard({ properties }: { properties: any[] }) {
+function PropertyBoard({
+    properties,
+    assigneeOptions = [],
+}: {
+    properties: any[];
+    assigneeOptions?: AssigneeOption[];
+}) {
     const { getPipelineStages, guardPipelineMove } = useAccess();
+    const { auth } = usePage<PageProps>().props;
+    const showAssigneeFilter = canFilterByAssignee(auth?.user);
+    const extraAssignees = useMemo(
+        () => (properties || []).map((p) => p.assignee),
+        [properties]
+    );
 
     const {
         leads: data,
@@ -209,6 +250,8 @@ function PropertyBoard({ properties }: { properties: any[] }) {
         setActiveStage,
         searchQuery,
         setSearchQuery,
+        assigneeFilter,
+        setAssigneeFilter,
         handleStatusChange: rawHandleStatusChange,
         statusModalTarget,
         setStatusModalTarget,
@@ -246,17 +289,30 @@ function PropertyBoard({ properties }: { properties: any[] }) {
                         />
                     </div>
 
-                    {/* Left side: Search & Tab Control */}
+                    {/* Left side: Search & PIC Filter | Right side: Tab Control */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
-                        <div className="relative w-full sm:w-[350px] flex-shrink-0">
-                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
-                            <Input
-                                type="text"
-                                placeholder="Search properties, sellers, location..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full !bg-white border border-border-base rounded-lg py-2.5 pl-10 pr-4 text-sm focus:border-border-base transition-colors text-text-primary h-auto"
-                            />
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full sm:w-auto">
+                            <div className="relative w-full sm:w-[320px] flex-shrink-0">
+                                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
+                                <Input
+                                    type="text"
+                                    placeholder="Search properties, sellers, location..."
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className="w-full !bg-white border border-border-base rounded-lg py-2.5 pl-10 pr-4 text-sm focus:border-border-base transition-colors text-text-primary h-auto"
+                                />
+                            </div>
+                            {showAssigneeFilter && (
+                                <div className="w-full sm:w-48 flex-shrink-0">
+                                    <AssigneeFilterSelect
+                                        value={assigneeFilter}
+                                        onChange={setAssigneeFilter}
+                                        options={assigneeOptions}
+                                        extraAssignees={extraAssignees}
+                                        triggerClassName="h-[42px] !bg-white border-border-base rounded-lg text-sm"
+                                    />
+                                </div>
+                            )}
                         </div>
                         <PipelineTabControl activeTab="property" />
                     </div>
@@ -326,11 +382,13 @@ function PropertyBoard({ properties }: { properties: any[] }) {
 export default function PipelinesIndex({
     activeTab,
     buyerLeads = [],
-    propertyLeads = []
+    propertyLeads = [],
+    assigneeOptions = [],
 }: {
     activeTab: "buyer" | "property";
     buyerLeads?: any[];
     propertyLeads?: any[];
+    assigneeOptions?: AssigneeOption[];
 }) {
     const isBuyer = activeTab === "buyer";
 
@@ -345,8 +403,8 @@ export default function PipelinesIndex({
                     href: route("customer.add"),
                 }
                 : {
-                    label: "Add Seller",
-                    icon: Building2,
+                    label: "Add",
+                    icon: Plus,
                     strokeWidth: 2.5,
                     permission: "seller.create_contact",
                     href: route("seller.create"),
@@ -361,9 +419,9 @@ export default function PipelinesIndex({
             createAction={createAction}
         >
             {isBuyer ? (
-                <BuyerBoard leads={buyerLeads} />
+                <BuyerBoard leads={buyerLeads} assigneeOptions={assigneeOptions} />
             ) : (
-                <PropertyBoard properties={propertyLeads} />
+                <PropertyBoard properties={propertyLeads} assigneeOptions={assigneeOptions} />
             )}
         </ResourceLayout>
     );

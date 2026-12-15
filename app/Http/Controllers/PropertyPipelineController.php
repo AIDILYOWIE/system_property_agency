@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Service\PropertyPipelineService;
+use App\Support\Access;
+use App\Support\Assignment;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -18,12 +20,14 @@ class PropertyPipelineController extends Controller
     /**
      * Render the Property Pipeline Kanban board.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $properties = $this->pipelineService->getKanbanData();
+        $user = $request->user();
+        $properties = $this->pipelineService->getKanbanData($user);
 
         return Inertia::render('Pipelines/PropertyPipeline/PropertyPipeline', [
-            'properties' => $properties,
+            'properties'      => $properties,
+            'assigneeOptions' => Access::hasAllDataScope($user) ? Assignment::activeUsers() : [],
         ]);
     }
 
@@ -42,6 +46,7 @@ class PropertyPipelineController extends Controller
             $id,
             $validated['status'],
             $validated['status_reason'] ?? null,
+            $request->user(),
         );
 
         return redirect()->back();
@@ -50,9 +55,9 @@ class PropertyPipelineController extends Controller
     /**
      * US 4.4 Rule 3: Auto-advance status from "incoming" → "surveyed" when WA is clicked.
      */
-    public function advanceToSurveyed(string $id)
+    public function advanceToSurveyed(Request $request, string $id)
     {
-        $this->pipelineService->advanceToSurveyed($id);
+        $this->pipelineService->advanceToSurveyed($id, $request->user());
 
         return redirect()->back();
     }

@@ -4,7 +4,11 @@ namespace App\Service;
 
 use App\Models\Inquiry;
 use App\Models\Property;
+use App\Models\User;
+use App\Support\Access;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class DashboardService
 {
@@ -22,11 +26,16 @@ class DashboardService
      *     negotiationValue: float
      * }
      */
-    public function getMoneyOnTableMetrics(): array
+    public function getMoneyOnTableMetrics(?User $user = null): array
     {
-        $stats = Inquiry::query()
+        $actor = $user ?? Auth::user();
+        $query = Inquiry::query()
             ->whereIn('inquiries.pipeline_status', ['viewing', 'negotiation'])
-            ->leftJoin('properties', 'inquiries.property_id', '=', 'properties.id')
+            ->leftJoin('properties', 'inquiries.property_id', '=', 'properties.id');
+
+        Access::scopeVisibleTo($query, $actor, 'inquiries');
+
+        $stats = $query
             ->selectRaw("
                 COUNT(*) as total_leads,
                 COALESCE(SUM(properties.price), 0) as total_value,
@@ -48,6 +57,77 @@ class DashboardService
     }
 
     /**
+     * Get "New Leads Today" metrics (PRD Section 5 Metric 2 & SCRUM-13 AC 1).
+     * Counts inquiries created today plus pending uncontacted leads (pipeline_status = 'new_lead')
+     * within the user's data scope.
+     *
+     * @return array{
+     *     totalToday: int,
+     *     todayNewLeadCount: int,
+     *     uncontactedCount: int
+     * }
+     */
+    public function getNewLeadsTodayMetrics(?User $user = null): array
+    {
+        $actor      = $user ?? Auth::user();
+        $todayStart = Carbon::today()->startOfDay()->toDateTimeString();
+        $todayEnd   = Carbon::today()->endOfDay()->toDateTimeString();
+
+        $query = Inquiry::query();
+        Access::scopeVisibleTo($query, $actor, 'inquiries');
+
+        $stats = $query
+            ->selectRaw(
+                "COUNT(CASE WHEN created_at >= ? AND created_at <= ? THEN 1 END) as total_today,
+                 COUNT(CASE WHEN created_at >= ? AND created_at <= ? AND pipeline_status = 'new_lead' THEN 1 END) as today_new_lead_count,
+                 COUNT(CASE WHEN pipeline_status = 'new_lead' THEN 1 END) as uncontacted_count",
+                [$todayStart, $todayEnd, $todayStart, $todayEnd]
+            )
+            ->first();
+
+        return [
+            'totalToday'        => (int) ($stats->total_today ?? 0),
+            'todayNewLeadCount' => (int) ($stats->today_new_lead_count ?? 0),
+            'uncontactedCount'  => (int) ($stats->uncontacted_count ?? 0),
+        ];
+    }
+
+    /**
+     * Get "Incoming Inventory" metrics (PRD Section 5 Metric 3 & SCRUM-13 AC 2).
+     * Counts seller supply properties currently in 'surveyed' or 'agreed' stages
+     * awaiting listing verification within the user's data scope.
+     *
+     * @return array{
+     *     total: int,
+     *     surveyedCount: int,
+     *     agreedCount: int
+     * }
+     */
+    public function getIncomingInventoryMetrics(?User $user = null): array
+    {
+        $actor = $user ?? Auth::user();
+        $query = Property::query()
+            ->whereNotNull('seller_id')
+            ->whereIn('seller_pipeline_status', ['surveyed', 'agreed']);
+
+        Access::scopeVisibleTo($query, $actor, 'properties');
+
+        $stats = $query
+            ->selectRaw("
+                COUNT(*) as total_incoming,
+                COUNT(CASE WHEN seller_pipeline_status = 'surveyed' THEN 1 END) as surveyed_count,
+                COUNT(CASE WHEN seller_pipeline_status = 'agreed' THEN 1 END) as agreed_count
+            ")
+            ->first();
+
+        return [
+            'total'         => (int) ($stats->total_incoming ?? 0),
+            'surveyedCount' => (int) ($stats->surveyed_count ?? 0),
+            'agreedCount'   => (int) ($stats->agreed_count ?? 0),
+        ];
+    }
+
+    /**
      * Get expiring lease metrics (PRD Section 5 Metric 4).
      * Rental properties with status 'rented' whose lease ends within the next 30 days.
      *
@@ -56,6 +136,7 @@ class DashboardService
      *     expiringLeasesList: array<int, array{
      *         id: string,
      *         name: string,
+     *         address: string|null,
      *         type: string,
      *         sellerName: string,
      *         sellerPhone: string|null,
@@ -64,26 +145,24 @@ class DashboardService
      *     }>
      * }
      */
-    public function getLeaseExpiringMetrics(): array
+    public function getLeaseExpiringMetrics(?User $user = null): array
     {
-        $today = now()->toDateString();
+        $actor    = $user ?? Auth::user();
+        $today    = now()->toDateString();
         $in30Days = now()->addDays(30)->toDateString();
 
-        $leaseExpiringSoon = Property::query()
-            ->where('status', 'rented')
-            ->whereHas('rentalDetail', function ($query) use ($today, $in30Days) {
-                $query->whereNotNull('lease_end_date')
-                    ->whereDate('lease_end_date', '>=', $today)
-                    ->whereDate('lease_end_date', '<=', $in30Days);
-            })
-            ->count();
-
-        $expiringLeases = Property::query()
-            ->where('status', 'rented')
+        $baseQuery = Property::query()
+            ->where('properties.status', 'rented')
             ->join('property_rentals', 'properties.id', '=', 'property_rentals.property_id')
             ->whereNotNull('property_rentals.lease_end_date')
             ->whereDate('property_rentals.lease_end_date', '>=', $today)
-            ->whereDate('property_rentals.lease_end_date', '<=', $in30Days)
+            ->whereDate('property_rentals.lease_end_date', '<=', $in30Days);
+
+        Access::scopeVisibleTo($baseQuery, $actor, 'properties');
+
+        $leaseExpiringSoon = (clone $baseQuery)->count();
+
+        $expiringLeases = (clone $baseQuery)
             ->orderBy('property_rentals.lease_end_date', 'asc')
             ->select('properties.*')
             ->with(['rentalDetail', 'seller'])
@@ -94,13 +173,7 @@ class DashboardService
                     'id'            => $property->id,
                     'name'          => $property->title,
                     'address'       => $property->full_address ?? $property->location_area ?? null,
-                    'type'          => match ($property->category) {
-                        'villas'          => 'villa',
-                        'premium_houses'  => 'house',
-                        'commercial'      => 'commercial',
-                        'strategic_land'  => 'land',
-                        default           => 'house',
-                    },
+                    'type'          => $this->mapPropertyCategoryType($property->category),
                     'sellerName'    => $property->seller->name ?? 'Unknown Seller',
                     'sellerPhone'   => $property->seller->phone ?? null,
                     'leaseEndDate'  => $property->rentalDetail->lease_end_date
@@ -128,16 +201,21 @@ class DashboardService
      *     lostCount: int,
      *     totalClosed: int,
      *     conversionRate: float,   // 0-100 percentage
-     *     displayLabel: string,    // e.g. "68%" or "N/A"
+     *     displayLabel: string,    // e.g. "68%" or "0%"
      * }
      */
-    public function getConversionSnapshotMetrics(): array
+    public function getConversionSnapshotMetrics(?User $user = null): array
     {
+        $actor = $user ?? Auth::user();
         $since = now()->subDays(30)->toDateTimeString();
 
-        $stats = Inquiry::query()
+        $query = Inquiry::query()
             ->whereIn('pipeline_status', ['won', 'lost'])
-            ->where('closed_at', '>=', $since)
+            ->where('closed_at', '>=', $since);
+
+        Access::scopeVisibleTo($query, $actor, 'inquiries');
+
+        $stats = $query
             ->selectRaw("
                 COUNT(*) as total_closed,
                 COUNT(CASE WHEN pipeline_status = 'won' THEN 1 END) as won_count,
@@ -145,9 +223,9 @@ class DashboardService
             ")
             ->first();
 
-        $totalClosed  = (int) ($stats->total_closed ?? 0);
-        $wonCount     = (int) ($stats->won_count ?? 0);
-        $lostCount    = (int) ($stats->lost_count ?? 0);
+        $totalClosed    = (int) ($stats->total_closed ?? 0);
+        $wonCount       = (int) ($stats->won_count ?? 0);
+        $lostCount      = (int) ($stats->lost_count ?? 0);
         $conversionRate = $totalClosed > 0
             ? round(($wonCount / $totalClosed) * 100, 1)
             : 0.0;
@@ -157,7 +235,7 @@ class DashboardService
             'lostCount'      => $lostCount,
             'totalClosed'    => $totalClosed,
             'conversionRate' => $conversionRate,
-            'displayLabel'   => $totalClosed > 0 ? $conversionRate . '%' : '0',
+            'displayLabel'   => $totalClosed > 0 ? $conversionRate . '%' : '0%',
         ];
     }
 
@@ -175,12 +253,14 @@ class DashboardService
      *         title: string,
      *         category: string,
      *         daysOnMarket: int,
-     *         marketingStartDate: string|null
+     *         marketingStartDate: string|null,
+     *         href: string
      *     }>
      * }
      */
-    public function getInventoryHealthMetrics(): array
+    public function getInventoryHealthMetrics(?User $user = null): array
     {
+        $actor       = $user ?? Auth::user();
         $staleCutoff = Carbon::today()->subDays(60)->toDateString();
 
         // Base query: Available properties on market >60 days with 0 inquiries.
@@ -191,6 +271,8 @@ class DashboardService
             ->whereNotNull('marketing_start_date')
             ->whereDate('marketing_start_date', '<=', $staleCutoff)
             ->doesntHave('inquiries');
+
+        Access::scopeVisibleTo($baseQuery, $actor, 'properties');
 
         $staleCount = (clone $baseQuery)->count();
 
@@ -224,72 +306,41 @@ class DashboardService
      * Get Performance Transaction metrics for the current ISO week (Mon–Sun).
      *
      * Shows daily WON vs LOST count for each day of the current week.
-     * Data "resets" automatically — we always query the current week window,
-     * so last week's records are excluded once a new week begins.
-     *
-     * Each slot in the returned array corresponds to a display day (Sun … Sat):
-     *   - type 'actual'    → past days with real data
-     *   - type 'today'     → today's live running total
-     *   - type 'projected' → future days (won=0, lost=0, render as empty/hatched)
      *
      * @return array<int, array{label: string, won: int, lost: int, type: string}>
      */
-    public function getPerformanceTransactionMetrics(): array
+    public function getPerformanceTransactionMetrics(?User $user = null): array
     {
+        $actor     = $user ?? Auth::user();
         $today     = Carbon::now();
         $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
         $weekEnd   = $today->copy()->endOfWeek(Carbon::SUNDAY);
+        $dowExpr   = $this->dayOfWeekExpression('closed_at');
 
-        // Single aggregated query — GROUP BY DOW + pipeline_status.
-        // EXTRACT(DOW …) returns PostgreSQL convention: 0=Sun … 6=Sat.
-        $rows = Inquiry::query()
+        $query = Inquiry::query()
             ->whereIn('pipeline_status', ['won', 'lost'])
             ->whereNotNull('closed_at')
             ->whereDate('closed_at', '>=', $weekStart->toDateString())
-            ->whereDate('closed_at', '<=', $weekEnd->toDateString())
-            ->selectRaw("EXTRACT(DOW FROM closed_at)::int AS dow,
-                pipeline_status,
-                COUNT(*) AS cnt
-            ")
+            ->whereDate('closed_at', '<=', $weekEnd->toDateString());
+
+        Access::scopeVisibleTo($query, $actor, 'inquiries');
+
+        $rows = $query
+            ->selectRaw("{$dowExpr} AS dow, pipeline_status, COUNT(*) AS cnt")
             ->groupByRaw('dow, pipeline_status')
             ->get()
-            ->groupBy('dow');   // Collection keyed by integer DOW (0=Sun … 6=Sat)
+            ->groupBy('dow');
 
-        $todayDow = (int) $today->format('w'); // 0=Sun … 6=Sat
-
-        // Chart display order: Sun(0), Mon(1), Tue(2), Wed(3), Thu(4), Fri(5), Sat(6)
-        $labels      = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-        $displayDows = [0, 1, 2, 3, 4, 5, 6];
-
-        $result = [];
-        foreach ($displayDows as $i => $dow) {
+        return $this->buildWeeklySeries($weekStart, $today, function (int $dow, string $label, string $type) use ($rows): array {
             $dayRows = $rows->get($dow) ?? collect();
 
-            $won  = (int) ($dayRows->firstWhere('pipeline_status', 'won')?->cnt  ?? 0);
-            $lost = (int) ($dayRows->firstWhere('pipeline_status', 'lost')?->cnt ?? 0);
-
-            // Map DOW → calendar offset from Monday (the ISO week start).
-            // Sun(0) is 6 days after Mon; Mon(1)=0 … Sat(6)=5.
-            $dayOffset = $dow === 0 ? 6 : $dow - 1;
-            $dayDate   = $weekStart->copy()->addDays($dayOffset);
-
-            if ($dayDate->isSameDay($today)) {
-                $type = 'today';
-            } elseif ($dayDate->lt($today->copy()->startOfDay())) {
-                $type = 'actual';
-            } else {
-                $type = 'projected';
-            }
-
-            $result[] = [
-                'label' => $labels[$i],
-                'won'   => $won,
-                'lost'  => $lost,
+            return [
+                'label' => $label,
+                'won'   => (int) ($dayRows->firstWhere('pipeline_status', 'won')?->cnt ?? 0),
+                'lost'  => (int) ($dayRows->firstWhere('pipeline_status', 'lost')?->cnt ?? 0),
                 'type'  => $type,
             ];
-        }
-
-        return $result;
+        });
     }
 
     /**
@@ -300,34 +351,33 @@ class DashboardService
      * @return array<int, array{
      *     id: string,
      *     name: string,
-     *     location: string,
+     *     address: string,
      *     type: string,
      *     daysListed: int,
      *     leads: int,
      *     href: string
      * }>
      */
-    public function getNewListingsMetrics(): array
+    public function getNewListingsMetrics(?User $user = null): array
     {
-        return Property::query()
+        $actor = $user ?? Auth::user();
+        $query = Property::query()
             ->whereIn('status', ['available', 'rented', 'sold'])
             ->whereNotNull('marketing_start_date')
             ->withCount('inquiries')
             ->orderBy('marketing_start_date', 'desc')
-            ->take(5)
+            ->take(5);
+
+        Access::scopeVisibleTo($query, $actor, 'properties');
+
+        return $query
             ->get()
             ->map(function (Property $property) {
                 return [
-                    'id'        => $property->id,
-                    'name'      => $property->title,
-                    'address'  => $property->full_address ?? '-',
-                    'type'      => match ($property->category) {
-                        'villas'          => 'villa',
-                        'premium_houses'  => 'house',
-                        'commercial'      => 'commercial',
-                        'strategic_land'  => 'land',
-                        default           => 'house',
-                    },
+                    'id'         => $property->id,
+                    'name'       => $property->title,
+                    'address'    => $property->full_address ?? '-',
+                    'type'       => $this->mapPropertyCategoryType($property->category),
                     'daysListed' => $property->days_on_market,
                     'leads'      => (int) ($property->inquiries_count ?? 0),
                     'href'       => route('inventory.detail', $property->id),
@@ -339,119 +389,154 @@ class DashboardService
     /**
      * Get Inventory Status breakdown (rented / sold / available / draft).
      *
-     * Uses a single aggregated query (GROUP BY status + visibility) to avoid
-     * multiple round-trips. Draft is derived from visibility='draft' regardless
-     * of status, matching the UI legend semantics.
+     * Uses a single conditional aggregation query for minimal DB round-trips.
      *
      * @return array{rented: int, sold: int, available: int, draft: int}
      */
-    public function getInventoryStatusMetrics(): array
+    public function getInventoryStatusMetrics(?User $user = null): array
     {
-        // One query: count by status for non-draft properties
-        $statsCounts = Property::query()
-            ->where('visibility', '!=', 'draft')
-            ->selectRaw("status, COUNT(*) as cnt")
-            ->groupBy('status')
-            ->pluck('cnt', 'status');
+        $actor = $user ?? Auth::user();
+        $query = Property::query();
 
-        // Draft count: visibility = 'draft' (any status)
-        $draftCount = Property::query()
-            ->where('visibility', 'draft')
-            ->count();
+        Access::scopeVisibleTo($query, $actor, 'properties');
+
+        $row = $query
+            ->selectRaw("
+                COUNT(CASE WHEN visibility != 'draft' AND status = 'available' THEN 1 END) as available_count,
+                COUNT(CASE WHEN visibility != 'draft' AND status = 'rented' THEN 1 END) as rented_count,
+                COUNT(CASE WHEN visibility != 'draft' AND status = 'sold' THEN 1 END) as sold_count,
+                COUNT(CASE WHEN visibility = 'draft' THEN 1 END) as draft_count
+            ")
+            ->first();
 
         return [
-            'available' => (int) ($statsCounts->get('available') ?? 0),
-            'rented'    => (int) ($statsCounts->get('rented')    ?? 0),
-            'sold'      => (int) ($statsCounts->get('sold')      ?? 0),
-            'draft'     => $draftCount,
+            'available' => (int) ($row->available_count ?? 0),
+            'rented'    => (int) ($row->rented_count ?? 0),
+            'sold'      => (int) ($row->sold_count ?? 0),
+            'draft'     => (int) ($row->draft_count ?? 0),
         ];
     }
 
     /**
      * Get Property Lead metrics for the current ISO week (Mon–Sun).
      *
-     * Counts all new inquiries (leads) created per day of the current week,
-     * regardless of pipeline status. Mirrors the day-slot logic of
-     * getPerformanceTransactionMetrics() so the Chart component receives
-     * an identical shape: { day, leads, type }.
-     *
-     *   - type 'actual'    → past days with real lead counts
-     *   - type 'today'     → today's running total
-     *   - type 'projected' → future days (leads = 0, rendered as hatched bar)
+     * Counts all new inquiries (leads) created per day of the current week
+     * within the user's data scope.
      *
      * @return array<int, array{day: string, leads: int, type: string}>
      */
-    public function getPropertyLeadMetrics(): array
+    public function getPropertyLeadMetrics(?User $user = null): array
     {
+        $actor     = $user ?? Auth::user();
         $today     = Carbon::now();
         $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
         $weekEnd   = $today->copy()->endOfWeek(Carbon::SUNDAY);
+        $dowExpr   = $this->dayOfWeekExpression('created_at');
 
-        // Single aggregated query — COUNT leads grouped by day-of-week.
-        // EXTRACT(DOW …) returns PostgreSQL convention: 0=Sun … 6=Sat.
-        $rows = Inquiry::query()
+        $query = Inquiry::query()
             ->whereDate('created_at', '>=', $weekStart->toDateString())
-            ->whereDate('created_at', '<=', $weekEnd->toDateString())
-            ->selectRaw('EXTRACT(DOW FROM created_at)::int AS dow, COUNT(*) AS cnt')
-            ->groupByRaw('dow')
-            ->pluck('cnt', 'dow'); // Collection keyed by DOW integer
+            ->whereDate('created_at', '<=', $weekEnd->toDateString());
 
-        // Chart display order: Sun(0), Mon(1), Tue(2), Wed(3), Thu(4), Fri(5), Sat(6)
+        Access::scopeVisibleTo($query, $actor, 'inquiries');
+
+        $rows = $query
+            ->selectRaw("{$dowExpr} AS dow, COUNT(*) AS cnt")
+            ->groupByRaw('dow')
+            ->pluck('cnt', 'dow');
+
+        return $this->buildWeeklySeries($weekStart, $today, function (int $dow, string $label, string $type) use ($rows): array {
+            return [
+                'day'   => $label,
+                'leads' => (int) ($rows->get($dow) ?? 0),
+                'type'  => $type,
+            ];
+        });
+    }
+
+    /**
+     * Aggregate all overview dashboard metrics strictly filtered by the user's
+     * granular module permissions and role data_scope (all_data vs assigned_only).
+     */
+    public function getDashboardMetrics(?User $user = null): array
+    {
+        $actor        = $user ?? Auth::user();
+        $canCrm       = Access::can($actor, 'crm.view_all');
+        $canInventory = Access::can($actor, 'inventory.view_all');
+        $canSeller    = Access::can($actor, 'seller.view_all');
+
+        $leaseMetrics = $canInventory
+            ? $this->getLeaseExpiringMetrics($actor)
+            : ['leaseExpiringSoon' => 0, 'expiringLeasesList' => []];
+
+        return [
+            'moneyOnTable'           => $canCrm ? $this->getMoneyOnTableMetrics($actor) : null,
+            'newLeadsToday'          => $canCrm ? $this->getNewLeadsTodayMetrics($actor) : null,
+            'incomingInventory'      => $canSeller ? $this->getIncomingInventoryMetrics($actor) : null,
+            'leaseExpiringSoon'      => $leaseMetrics['leaseExpiringSoon'],
+            'expiringLeasesList'     => $leaseMetrics['expiringLeasesList'],
+            'conversionSnapshot'     => $canCrm ? $this->getConversionSnapshotMetrics($actor) : null,
+            'inventoryHealth'        => $canInventory ? $this->getInventoryHealthMetrics($actor) : null,
+            'performanceTransaction' => $canCrm ? $this->getPerformanceTransactionMetrics($actor) : [],
+            'newListings'            => $canInventory ? $this->getNewListingsMetrics($actor) : [],
+            'inventoryStatus'        => $canInventory ? $this->getInventoryStatusMetrics($actor) : null,
+            'propertyLead'           => $canInventory ? $this->getPropertyLeadMetrics($actor) : [],
+        ];
+    }
+
+    // ─── Private Helpers ──────────────────────────────────────────────────────
+
+    private function mapPropertyCategoryType(?string $category): string
+    {
+        return match ($category) {
+            'villas'         => 'villa',
+            'premium_houses' => 'house',
+            'commercial'     => 'commercial',
+            'strategic_land' => 'land',
+            default          => 'house',
+        };
+    }
+
+    /**
+     * Driver-portable SQL expression returning 0 (Sunday) through 6 (Saturday).
+     */
+    private function dayOfWeekExpression(string $column): string
+    {
+        return match (DB::getDriverName()) {
+            'sqlite'           => "CAST(strftime('%w', {$column}) AS INTEGER)",
+            'mysql', 'mariadb' => "(DAYOFWEEK({$column}) - 1)",
+            default            => "EXTRACT(DOW FROM {$column})::int",
+        };
+    }
+
+    /**
+     * Build a 7-slot Sun..Sat series aligned to the current ISO week (Mon..Sun).
+     *
+     * @template TSlot
+     * @param  callable(int, string, string): TSlot  $formatter
+     * @return array<int, TSlot>
+     */
+    private function buildWeeklySeries(Carbon $weekStart, Carbon $today, callable $formatter): array
+    {
         $labels      = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
         $displayDows = [0, 1, 2, 3, 4, 5, 6];
+        $todayStart  = $today->copy()->startOfDay();
 
         $result = [];
         foreach ($displayDows as $i => $dow) {
-            $leads = (int) ($rows->get($dow) ?? 0);
-
-            // Map DOW → calendar date (same offset logic as PerformanceTransaction).
-            // Sun(0) is 6 days after Monday; Mon(1)=+0 … Sat(6)=+5.
             $dayOffset = $dow === 0 ? 6 : $dow - 1;
             $dayDate   = $weekStart->copy()->addDays($dayOffset);
 
             if ($dayDate->isSameDay($today)) {
                 $type = 'today';
-            } elseif ($dayDate->lt($today->copy()->startOfDay())) {
+            } elseif ($dayDate->lt($todayStart)) {
                 $type = 'actual';
             } else {
                 $type = 'projected';
             }
 
-            $result[] = [
-                'day'   => $labels[$i],
-                'leads' => $leads,
-                'type'  => $type,
-            ];
+            $result[] = $formatter($dow, $labels[$i], $type);
         }
 
         return $result;
-    }
-
-    /**
-     * Aggregate all overview dashboard metrics.
-     * All sub-metric methods are independent — safe for parallelisation in the future.
-     */
-    public function getDashboardMetrics(): array
-    {
-        $moneyOnTable            = $this->getMoneyOnTableMetrics();
-        $leaseMetrics            = $this->getLeaseExpiringMetrics();
-        $conversionSnapshot      = $this->getConversionSnapshotMetrics();
-        $inventoryHealth         = $this->getInventoryHealthMetrics();
-        $performanceTransaction  = $this->getPerformanceTransactionMetrics();
-        $newListings             = $this->getNewListingsMetrics();
-        $inventoryStatus         = $this->getInventoryStatusMetrics();
-        $propertyLead            = $this->getPropertyLeadMetrics();
-
-        return [
-            'moneyOnTable'           => $moneyOnTable,
-            'leaseExpiringSoon'      => $leaseMetrics['leaseExpiringSoon'],
-            'expiringLeasesList'     => $leaseMetrics['expiringLeasesList'],
-            'conversionSnapshot'     => $conversionSnapshot,
-            'inventoryHealth'        => $inventoryHealth,
-            'performanceTransaction' => $performanceTransaction,
-            'newListings'            => $newListings,
-            'inventoryStatus'        => $inventoryStatus,
-            'propertyLead'           => $propertyLead,
-        ];
     }
 }

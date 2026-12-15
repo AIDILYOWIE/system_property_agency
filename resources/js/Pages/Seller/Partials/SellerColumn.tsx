@@ -19,6 +19,8 @@ import {
 import { Button } from "@/Components/ui/button"
 import { router } from "@inertiajs/react"
 import { Can, useAccess } from "@/lib/access"
+import AssigneeBadge from "@/Components/AssigneeBadge"
+import type { AssigneeInfo } from "@/types"
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -29,6 +31,8 @@ export type SellerData = {
     email?: string
     source: string
     notes?: string
+    assigned_to_user_id?: string | null
+    assigned_user?: AssigneeInfo | null
     created_at: string
     properties_count?: number
     active_properties_count?: number
@@ -158,7 +162,13 @@ export const SellerActionsMenu = memo(function SellerActionsMenu({
                         <DropdownMenuSeparator />
                     </Can>
                     <Can do="seller.edit_profile">
-                        <DropdownMenuItem className="cursor-pointer" disabled>
+                        <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={(e) => {
+                                e.stopPropagation()
+                                router.visit(route("seller.edit", { seller: seller.id }))
+                            }}
+                        >
                             <Edit2 className="mr-2 h-4 w-4" />
                             <span>Edit Seller</span>
                         </DropdownMenuItem>
@@ -243,6 +253,20 @@ export const SellerColumns = columnHelper.columns([
                 )}
             </div>
         ),
+    }),
+
+    // ── PIC / Assignee ────────────────────────────────────────────────────────
+    columnHelper.display({
+        id: "assignee",
+        header: () => <div>PIC</div>,
+        cell: (info: any) => {
+            const seller = info.row.original as SellerData
+            return (
+                <div className="px-6 py-4">
+                    <AssigneeBadge assignee={seller.assigned_user} variant="table" />
+                </div>
+            )
+        },
     }),
 
     // ── Date Added ────────────────────────────────────────────────────────────

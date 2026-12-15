@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { router, Link, useForm } from "@inertiajs/react";
+import { router, Link, useForm, usePage } from "@inertiajs/react";
 import { toast } from "@/Components/ui/toast";
+import AssigneeSelectField, { getInitialAssigneeId } from "@/Components/AssigneeSelectField";
+import type { AssigneeInfo, AssigneeOption, PageProps } from "@/types";
 import { cn } from "@/lib/utils";
 import {
     Info,
@@ -88,6 +90,8 @@ interface FormState {
     facilities?: number[];
     rent_period?: "monthly" | "yearly";
     min_lease_duration?: string;
+    assigned_to_user_id?: string;
+    assignee?: AssigneeInfo | null;
 }
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -114,7 +118,23 @@ const ZOONING = [
     { label: "Pink (Tourism)", value: "pink" },
 ]
 
-export default function InventoryForm({ initialData, isEdit, propertyId, facilitiesMaster = [], sellerId }: { initialData?: Partial<FormState>, isEdit?: boolean, propertyId?: string | number, facilitiesMaster?: any[], sellerId?: string }) {
+export default function InventoryForm({
+    initialData,
+    isEdit,
+    propertyId,
+    facilitiesMaster = [],
+    sellerId,
+    assigneeOptions = [],
+}: {
+    initialData?: Partial<FormState>;
+    isEdit?: boolean;
+    propertyId?: string | number;
+    facilitiesMaster?: any[];
+    sellerId?: string;
+    assigneeOptions?: AssigneeOption[];
+}) {
+    const { auth } = usePage<PageProps>().props;
+    const isAssignedOnly = !auth?.user?.is_super_admin && auth?.user?.data_scope === "assigned_only";
     const thumbnailInputRef = useRef<HTMLInputElement>(null);
     const galleryInputRef = useRef<HTMLInputElement>(null);
     const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(
@@ -147,6 +167,7 @@ export default function InventoryForm({ initialData, isEdit, propertyId, facilit
         facilities: initialData?.facilities ?? [] as number[],
         rent_period: initialData?.rent_period ?? "monthly",
         min_lease_duration: initialData?.min_lease_duration ?? "",
+        assigned_to_user_id: getInitialAssigneeId(initialData?.assigned_to_user_id, isEdit, auth?.user),
         main_thumbnail: null as File | null,
         gallery: [] as File[],
         deleted_images: [] as string[],
@@ -598,6 +619,16 @@ export default function InventoryForm({ initialData, isEdit, propertyId, facilit
                                         )}
                                     </div>
                                 </Field>
+
+                                <AssigneeSelectField
+                                    value={data.assigned_to_user_id}
+                                    onChange={(val) => setData("assigned_to_user_id", val)}
+                                    options={assigneeOptions}
+                                    currentAssignee={initialData?.assignee ?? null}
+                                    error={errors.assigned_to_user_id}
+                                    isAssignedOnly={isAssignedOnly}
+                                    isEdit={isEdit}
+                                />
 
                             </div>
                         </SectionCard >

@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { router } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import { Building2, Phone, Search } from "lucide-react";
 import ResourceLayout from "@/Layouts/ResourceLayout";
 import { DataTable } from "@/Components/ui/data-table";
@@ -14,6 +14,13 @@ import {
 } from "./CustomerColumn";
 import { Input } from "@/Components/ui/input";
 import { useAccess } from "@/lib/access";
+import AssigneeBadge from "@/Components/AssigneeBadge";
+import AssigneeFilterSelect, {
+    ALL_PICS_VALUE,
+    canFilterByAssignee,
+    matchesAssigneeFilter,
+} from "@/Components/AssigneeFilterSelect";
+import type { AssigneeOption, PageProps } from "@/types";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -34,6 +41,7 @@ type FilterState = {
     customerType: string;
     pipelineStatus: string;
     source: string;
+    assignee: string;
 };
 
 // ─── Mobile Card ──────────────────────────────────────────────────────────────
@@ -69,6 +77,7 @@ const CustomerMobileCard = memo(function CustomerMobileCard({
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                             <PipelineStatusBadge status={customer.pipeline_status} />
                             <CustomerTypeBadge type={customer.customer_type} />
+                            <AssigneeBadge assignee={customer.assignee} variant="table" />
                         </div>
                     </div>
                 </div>
@@ -107,14 +116,27 @@ const CustomerMobileCard = memo(function CustomerMobileCard({
 
 // ─── CustomerTable Component ────────────────────────────────────────────────────
 
-export default function CustomerTable({ data }: { data: CustomerData[] }) {
+export default function CustomerTable({
+    data,
+    assigneeOptions = [],
+}: {
+    data: CustomerData[];
+    assigneeOptions?: AssigneeOption[];
+}) {
     const { when } = useAccess();
+    const { auth } = usePage<PageProps>().props;
+    const showAssigneeFilter = canFilterByAssignee(auth?.user);
+    const extraAssignees = useMemo(
+        () => data.map((c) => c.assignee),
+        [data]
+    );
     const [searchInput, setSearchInput] = useState("");
     const [searchQuery, setSearchQuery] = useState("");
     const [filters, setFilters] = useState<FilterState>({
         customerType: "All Types",
         pipelineStatus: "All Statuses",
         source: "All Sources",
+        assignee: ALL_PICS_VALUE,
     });
 
     useEffect(() => {
@@ -140,12 +162,18 @@ export default function CustomerTable({ data }: { data: CustomerData[] }) {
             setFilters((prev) => ({ ...prev, source: val ?? "All Sources" })),
         []
     );
+    const setAssignee = useCallback(
+        (val: string) =>
+            setFilters((prev) => ({ ...prev, assignee: val || ALL_PICS_VALUE })),
+        []
+    );
 
     // ── Active filter count (for badge) ───────────────────────────────────────
     const activeCount = [
         filters.customerType !== "All Types",
         filters.pipelineStatus !== "All Statuses",
         filters.source !== "All Sources",
+        showAssigneeFilter && filters.assignee !== ALL_PICS_VALUE,
     ].filter(Boolean).length;
 
     // ── Client-side filtering (memoized) ──────────────────────────────────────
@@ -172,9 +200,13 @@ export default function CustomerTable({ data }: { data: CustomerData[] }) {
                 filters.source === "All Sources" ||
                 c.source === filters.source;
 
-            return matchesSearch && matchesType && matchesStatus && matchesSource;
+            const matchesPic =
+                !showAssigneeFilter ||
+                matchesAssigneeFilter(c.assigned_to_user_id, filters.assignee);
+
+            return matchesSearch && matchesType && matchesStatus && matchesSource && matchesPic;
         });
-    }, [data, filters.customerType, filters.pipelineStatus, filters.source, searchQuery]);
+    }, [data, filters.assignee, filters.customerType, filters.pipelineStatus, filters.source, searchQuery, showAssigneeFilter]);
 
     const handleRowClick = useMemo(
         () =>
@@ -306,6 +338,26 @@ export default function CustomerTable({ data }: { data: CustomerData[] }) {
                                     </Select>
                                 </div>
                             </DropdownMenuGroup>
+
+                            {/* PIC / Agent (all_data / Super Admin only) */}
+                            {showAssigneeFilter && (
+                                <DropdownMenuGroup className="pb-1 sm:col-span-2">
+                                    <DropdownMenuLabel className="text-text-muted uppercase tracking-wider text-[10px] px-0 pb-1.5 pt-0">
+                                        PIC / Agent
+                                    </DropdownMenuLabel>
+                                    <div
+                                        onClick={(e) => e.stopPropagation()}
+                                        onKeyDown={(e) => e.stopPropagation()}
+                                    >
+                                        <AssigneeFilterSelect
+                                            value={filters.assignee}
+                                            onChange={setAssignee}
+                                            options={assigneeOptions}
+                                            extraAssignees={extraAssignees}
+                                        />
+                                    </div>
+                                </DropdownMenuGroup>
+                            )}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 }

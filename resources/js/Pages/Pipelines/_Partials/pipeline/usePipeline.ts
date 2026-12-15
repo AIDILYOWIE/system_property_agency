@@ -1,5 +1,9 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { router } from "@inertiajs/react";
+import {
+    ALL_PICS_VALUE,
+    matchesAssigneeFilter,
+} from "@/Components/AssigneeFilterSelect";
 import { type PipelineItem, type PipelineStatus } from "./pipelineTypes";
 // constants injected via options
 
@@ -22,6 +26,7 @@ export function usePipeline(
     );
     const [searchQuery, setSearchQuery] = useState("");
     const [debouncedQuery, setDebouncedQuery] = useState("");
+    const [assigneeFilter, setAssigneeFilter] = useState<string>(ALL_PICS_VALUE);
 
     // ── Debounce Mechanism (300ms) ───────────────────────────────────────────
     useEffect(() => {
@@ -33,10 +38,18 @@ export function usePipeline(
 
     // ── Derived: searched leads (O(n) Single Source of Truth Filter) ─────────
     const searchedLeads = useMemo(() => {
-        if (!debouncedQuery.trim()) return leads;
-
+        const hasSearch = Boolean(debouncedQuery.trim());
         const q = debouncedQuery.toLowerCase().trim();
+
         return leads.filter((l: any) => {
+            if (!matchesAssigneeFilter(l.assigned_to_user_id, assigneeFilter)) {
+                return false;
+            }
+
+            if (!hasSearch) {
+                return true;
+            }
+
             return (
                 // Buyer pipeline — customer details
                 (l.name && l.name.toLowerCase().includes(q)) ||
@@ -57,7 +70,7 @@ export function usePipeline(
                 (l.estimatedPrice && l.estimatedPrice.toString().includes(q))
             );
         });
-    }, [leads, debouncedQuery]);
+    }, [leads, debouncedQuery, assigneeFilter]);
 
     // ── Derived: count per stage (O(n) single pass with Map) ─────────────────
     const countByStage = useMemo(() => {
@@ -144,6 +157,8 @@ export function usePipeline(
         setActiveStage,
         searchQuery,
         setSearchQuery,
+        assigneeFilter,
+        setAssigneeFilter,
         handleStatusChange,
         statusModalTarget,
         setStatusModalTarget,

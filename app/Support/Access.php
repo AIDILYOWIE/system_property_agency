@@ -3,6 +3,9 @@
 namespace App\Support;
 
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 
 final class Access
@@ -74,6 +77,9 @@ final class Access
         'seller.create'                => 'seller.create_contact',
         'seller.store'                 => 'seller.create_contact',
         'seller.show'                  => 'seller.view_detail',
+        'seller.edit'                  => 'seller.edit_profile',
+        'seller.update'                => 'seller.edit_profile',
+        'seller.update-notes'          => 'seller.edit_profile',
         'seller.properties.unassigned' => 'seller.add_property',
         'seller.property.assign'       => 'seller.add_property',
         'seller.property.store'        => 'seller.add_property',
@@ -90,6 +96,8 @@ final class Access
         'settings.users.update'             => self::SUPER_ADMIN,
         'settings.users.toggle-status'      => self::SUPER_ADMIN,
         'settings.users.resend-activation'  => self::SUPER_ADMIN,
+        'settings.users.assignments'        => self::SUPER_ADMIN,
+        'settings.users.reassign'           => self::SUPER_ADMIN,
         'new-lead'                          => self::SUPER_ADMIN,
     ];
 
@@ -245,5 +253,89 @@ final class Access
             'data_scope'        => $user->isSuperAdmin() ? 'all_data' : ($user->role?->data_scope ?? 'assigned_only'),
             'permissions'       => self::resolvePermissions($user),
         ];
+    }
+
+    /**
+     * Determine whether the given user can view agency-wide data across all PICs.
+     */
+    public static function hasAllDataScope(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        $user->loadMissing('role:id,name,data_scope,is_system,permissions');
+
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
+        return $user->role?->data_scope === 'all_data';
+    }
+
+    /**
+     * Restrict an Eloquent query or relation to records assigned to the given user or their role
+     * whenever the user's role data_scope is assigned_only (US 5.3 Part 2).
+     *
+     * @template TModel of Model
+     * @param  Builder<TModel>|Relation<TModel, Model, mixed>  $query
+     * @return Builder<TModel>|Relation<TModel, Model, mixed>
+     */
+    public static function scopeVisibleTo(Builder|Relation $query, ?User $user, ?string $table = null): Builder|Relation
+    {
+        if (! $user) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        if (self::hasAllDataScope($user)) {
+            return $query;
+        }
+
+        $prefix = $table ? "{$table}." : '';
+        $roleId = $user->role_id;
+
+        return $query->where(function (Builder $subQuery) use ($user, $roleId, $prefix): void {
+            $subQuery->where("{$prefix}assigned_to_user_id", $user->id);
+
+            if ($roleId !== null) {
+                $subQuery->orWhere("{$prefix}assigned_to_role_id", $roleId);
+            }
+        });
+    }
+
+    /**
+     * Check whether the given user is allowed to view or mutate a specific assigned record.
+     */
+    public static function canAccessRecord(?User $user, Model $record): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        if (self::hasAllDataScope($user)) {
+            return true;
+        }
+
+        $assignedUserId = $record->getAttribute('assigned_to_user_id');
+        if ($assignedUserId !== null && (string) $assignedUserId === (string) $user->id) {
+            return true;
+        }
+
+        $assignedRoleId = $record->getAttribute('assigned_to_role_id');
+        if ($user->role_id !== null && $assignedRoleId !== null && (int) $assignedRoleId === (int) $user->role_id) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Abort with HTTP 403 Forbidden if an assigned_only user tries to access another user's record (anti-IDOR).
+     */
+    public static function authorizeRecord(?User $user, Model $record): void
+    {
+        if (! self::canAccessRecord($user, $record)) {
+            abort(403, 'Anda tidak memiliki akses ke data yang bukan penugasan Anda.');
+        }
     }
 }

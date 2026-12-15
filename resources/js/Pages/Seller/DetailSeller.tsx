@@ -33,6 +33,8 @@ import {
 } from "lucide-react";
 import PropertyInterestCard from "@/Components/PropertyInterestCard";
 import SellerPropertyPickerModal from "./_Partials/SellerPropertyPickerModal";
+import AssigneeBadge from "@/Components/AssigneeBadge";
+import type { AssigneeInfo } from "@/types";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -60,6 +62,8 @@ type Seller = {
     email?: string;
     source: string;
     notes: string;
+    assigned_to_user_id?: string | null;
+    assigned_user?: AssigneeInfo | null;
     created_at: string;
     properties?: SellerProperty[];
 };
@@ -153,6 +157,7 @@ const SellerProfileCard = memo(function SellerProfileCard({
                             <Building2 size={12} aria-hidden="true" />
                             Owner
                         </span>
+                        <AssigneeBadge assignee={seller.assigned_user} />
                     </div>
 
                     {/* Contact row */}
@@ -356,7 +361,7 @@ const SellerNotesCard = memo(function SellerNotesCard({
 
     const handleSaveNotes = useCallback(() => {
         router.patch(
-            route("seller.show", { seller: sellerId }),
+            route("seller.update-notes", { seller: sellerId }),
             { notes: draftNotes },
             {
                 preserveScroll: true,
@@ -496,10 +501,13 @@ export default function DetailSeller({
             action={
                 <div className="flex gap-2">
                     <Can do="seller.edit_profile">
-                        <button className="btn btn-secondary flex items-center gap-2">
+                        <Link
+                            href={route("seller.edit", { seller: seller.id })}
+                            className="btn btn-secondary flex items-center gap-2"
+                        >
                             <Edit2 className="w-4 h-4 stroke-[2.5]" />
                             Edit
-                        </button>
+                        </Link>
                     </Can>
                     <Can do="seller.one_click_wa">
                         <a
